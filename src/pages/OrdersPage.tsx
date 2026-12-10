@@ -20,7 +20,7 @@ export function OrdersPage() {
   const queryClient = useQueryClient();
   const canWrite = useAuthStore((s) => s.hasPermission('orders:write'));
   const canRefund = useAuthStore((s) => s.hasPermission('orders:refund'));
-  const currency = useThemeStore((s) => s.store?.currencySymbol || '$');
+  const currency = useThemeStore((s) => s.store?.currencySymbol || '₹');
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');

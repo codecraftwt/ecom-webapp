@@ -9,7 +9,7 @@ import type { Coupon } from '../types/platform';
 export function CouponsPage() {
   const queryClient = useQueryClient();
   const canWrite = useAuthStore((s) => s.hasPermission('coupons:write'));
-  const currency = useThemeStore((s) => s.store?.currencySymbol || '$');
+  const currency = useThemeStore((s) => s.store?.currencySymbol || '₹');
 
   const [modalOpen, setModalOpen] = useState(false);
   const [code, setCode] = useState('');

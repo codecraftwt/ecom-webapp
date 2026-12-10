@@ -18,7 +18,7 @@ import type { AnalyticsOverview } from '../types/platform';
 export function DashboardPage() {
   const { user, hasPermission } = useAuthStore();
   const { store } = useThemeStore();
-  const currency = store?.currencySymbol || '$';
+  const currency = store?.currencySymbol || '₹';
 
   const { data: analytics } = useQuery({
     queryKey: ['analytics-overview'],

@@ -9,7 +9,7 @@ import type { Customer } from '../types/platform';
 export function CustomersPage() {
   const queryClient = useQueryClient();
   const canWrite = useAuthStore((s) => s.hasPermission('customers:write'));
-  const currency = useThemeStore((s) => s.store?.currencySymbol || '$');
+  const currency = useThemeStore((s) => s.store?.currencySymbol || '₹');
 
   const [search, setSearch] = useState('');
   const [modalOpen, setModalOpen] = useState(false);

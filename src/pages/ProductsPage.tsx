@@ -28,7 +28,7 @@ const EMPTY_VARIANT: ProductVariant = {
 export function ProductsPage() {
   const queryClient = useQueryClient();
   const canWrite = useAuthStore((s) => s.hasPermission('products:write'));
-  const currencySymbol = useThemeStore((s) => s.store?.currencySymbol || '$');
+  const currencySymbol = useThemeStore((s) => s.store?.currencySymbol || '₹');
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');

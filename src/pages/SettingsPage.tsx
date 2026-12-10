@@ -7,9 +7,9 @@ import type { StoreConfig } from '../types/platform';
 export function SettingsPage() {
   const { store, setStore } = useThemeStore();
 
-  const [currency, setCurrency] = useState(store?.currency || 'USD');
-  const [currencySymbol, setCurrencySymbol] = useState(store?.currencySymbol || '$');
-  const [timezone, setTimezone] = useState(store?.timezone || 'UTC');
+  const [currency, setCurrency] = useState(store?.currency || 'INR');
+  const [currencySymbol, setCurrencySymbol] = useState(store?.currencySymbol || '₹');
+  const [timezone, setTimezone] = useState(store?.timezone || 'Asia/Kolkata');
   const [taxEnabled, setTaxEnabled] = useState(store?.taxConfig.enabled ?? false);
   const [taxRate, setTaxRate] = useState(store?.taxConfig.ratePercent ?? 0);
   const [flags, setFlags] = useState(
