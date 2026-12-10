@@ -99,6 +99,7 @@ export function ThemeStudioPage() {
           body: JSON.stringify({
             branding: draftTheme.branding,
             colors: draftTheme.colors,
+            typography: draftTheme.typography,
             defaultMode: draftTheme.defaultMode,
           }),
         }),
@@ -165,6 +166,28 @@ export function ThemeStudioPage() {
               onChange={(e) => setTagline(e.target.value)}
               className="w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-background)] px-3 py-2 text-sm"
             />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-sm font-medium">Typography Preset (Web & Mobile)</label>
+            <select
+              value={draftTheme.typography.fontFamily}
+              onChange={(e) => {
+                const fontFamily = e.target.value;
+                const next: StoreTheme = {
+                  ...draftTheme,
+                  typography: { fontFamily, headingFontFamily: fontFamily },
+                };
+                setDraftTheme(next);
+                applyThemeToDom(next, mode);
+              }}
+              className="w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-background)] px-3 py-2 text-sm"
+            >
+              <option value="Poppins, system-ui, sans-serif">Poppins (Default)</option>
+              <option value="Montserrat, system-ui, sans-serif">Montserrat</option>
+              <option value="Rubik, system-ui, sans-serif">Rubik</option>
+              <option value="Intrepid, system-ui, sans-serif">Intrepid</option>
+            </select>
           </div>
 
           <div>
