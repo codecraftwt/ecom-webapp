@@ -45,7 +45,7 @@ export function ImageField({
           <img
             src={resolveMediaUrl(url)}
             alt=""
-            className="h-20 w-20 rounded-[var(--radius-sm)] border border-[var(--color-border)] object-cover"
+            className="h-20 w-20 rounded-[var(--radius-md)] border border-[var(--color-line)] object-cover shadow-[var(--shadow-xs)]"
           />
           <button
             type="button"
@@ -73,7 +73,7 @@ export function ImageField({
         </div>
       ))}
       <label
-        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--color-border)] px-3 py-2 text-sm hover:bg-[var(--color-background)] ${
+        className={`inline-flex cursor-pointer items-center gap-1.5 h-8 rounded-[var(--radius-sm)] border border-dashed border-[var(--color-border)] bg-[var(--color-fill)] px-3 text-sm font-medium text-[var(--color-primary)] hover:bg-[var(--color-fill-strong)] ${
           uploading ? 'pointer-events-none opacity-60' : ''
         }`}
       >
@@ -128,7 +128,7 @@ function MediaPicker({ onPick, onClose }: { onPick: (url: string) => void; onClo
                 type="button"
                 title={file.filename}
                 onClick={() => onPick(file.url)}
-                className="overflow-hidden rounded-[var(--radius-sm)] border border-[var(--color-border)] hover:border-[var(--color-primary)]"
+                className="overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-line)] transition-all hover:border-[var(--color-primary)] hover:shadow-[var(--shadow-card)]"
               >
                 <img
                   src={resolveMediaUrl(file.url)}

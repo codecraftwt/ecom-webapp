@@ -53,10 +53,10 @@ export function Thumb({ url }: { url?: string }) {
       src={resolveMediaUrl(url)}
       alt=""
       loading="lazy"
-      className="h-10 w-10 shrink-0 rounded-[var(--radius-sm)] border border-[var(--color-border)] object-cover"
+      className="h-8 w-8 shrink-0 rounded-[var(--radius-sm)] border border-[var(--color-line)] object-cover"
     />
   ) : (
-    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--color-background)] text-[var(--color-text-muted)]">
+    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--color-fill-strong)] text-[var(--color-text-muted)]">
       <Package className="h-4 w-4" />
     </span>
   );

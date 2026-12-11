@@ -48,7 +48,7 @@ export function VariantEditor({
             className={
               single
                 ? ''
-                : 'rounded-[var(--radius-sm)] border border-[var(--color-border)] p-4'
+                : 'rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-fill)] p-4'
             }
           >
             {single ? null : (

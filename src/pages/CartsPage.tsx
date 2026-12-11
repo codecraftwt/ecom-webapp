@@ -16,7 +16,7 @@ export function CartsPage() {
   const [reminding, setReminding] = useState<Cart | null>(null);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader
         title="Open carts"
         description="What customers have in their bag but haven't ordered yet."

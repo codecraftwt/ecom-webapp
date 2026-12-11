@@ -60,7 +60,7 @@ export function CustomersPage() {
   const count = plural(selection.ids.length, 'customer');
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader title="Customers" description="Everyone who has signed up or ordered.">
         <ExportButton path="/customers/export" query={params.filterQuery} filename="customers" />
         {canWrite ? (

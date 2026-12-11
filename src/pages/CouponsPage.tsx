@@ -79,7 +79,7 @@ export function CouponsPage() {
   });
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader title="Coupons" description="Codes customers enter at checkout.">
         {canWrite ? (
           <Button variant="primary" icon={Plus} onClick={() => setEditing('new')}>

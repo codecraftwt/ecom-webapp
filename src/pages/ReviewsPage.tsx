@@ -57,7 +57,7 @@ export function ReviewsPage() {
 
   const counts = data?.statusCounts;
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader title="Reviews" description="Customers only see reviews you approve.">
         <ExportButton path="/reviews/export" query={params.filterQuery} filename="reviews" />
       </PageHeader>

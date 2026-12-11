@@ -1,113 +1,167 @@
-import { LogOut, Menu, Moon, ShieldCheck, Store, Sun, X } from 'lucide-react';
-import { Suspense, useState } from 'react';
-import { Link, NavLink, Outlet } from 'react-router-dom';
-import { GlobalSearch } from '../components/GlobalSearch';
-import { NotificationBell } from '../components/NotificationBell';
-import { LoadState } from '../components/ui';
-import { useResource } from '../hooks/useData';
-import { resolveMediaUrl } from '../lib/api';
-import { useAuthStore } from '../stores/authStore';
-import { useThemeStore } from '../stores/themeStore';
-import type { Dashboard } from '../types/platform';
-import { NAV_GROUPS } from './navigation';
+import { ChevronRight, LogOut, Menu, Moon, Store, Sun, X } from "lucide-react";
+import { Suspense, useState } from "react";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { GlobalSearch } from "../components/GlobalSearch";
+import { NotificationBell } from "../components/NotificationBell";
+import { LoadState } from "../components/ui";
+import { useResource } from "../hooks/useData";
+import { resolveMediaUrl } from "../lib/api";
+import { useAuthStore } from "../stores/authStore";
+import { useThemeStore } from "../stores/themeStore";
+import type { Dashboard } from "../types/platform";
+import { NAV_GROUPS } from "./navigation";
+
+const HEADER_BUTTON =
+  "flex h-8 items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--color-line)] bg-[var(--color-surface)] px-3 text-xs font-medium shadow-[var(--shadow-xs)] transition-colors hover:bg-[var(--color-fill)]";
+
+function initials(name = ""): string {
+  return (
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase())
+      .join("") || "A"
+  );
+}
 
 export function AdminLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  // The top bar (search, notifications, mode, sign out) belongs to the dashboard only.
+  const isDashboard = useLocation().pathname === "/";
   const { user, logout, hasPermission } = useAuthStore();
   const { store, theme, mode, toggleMode } = useThemeStore();
 
   // Shares its cache with the dashboard, which starts with the same default period.
   const { data: dashboard } = useResource<Dashboard>(
-    ['dashboard', ''],
-    '/analytics/dashboard',
-    hasPermission('analytics:read'),
+    ["dashboard", ""],
+    "/analytics/dashboard",
+    hasPermission("analytics:read"),
   );
 
-  const logoUrl =
-    mode === 'dark'
-      ? theme?.branding.logoDarkUrl || theme?.branding.logoLightUrl
-      : theme?.branding.logoLightUrl;
+  // The sidebar is dark, so the logo made for dark backgrounds fits it best.
+  const logoUrl = theme?.branding.logoDarkUrl || theme?.branding.logoLightUrl;
+  const close = () => setSidebarOpen(false);
 
   const groups = NAV_GROUPS.map((group) => ({
     ...group,
-    items: group.items.filter((i) => !i.permissions || i.permissions.some(hasPermission)),
+    items: group.items.filter(
+      (i) => !i.permissions || i.permissions.some(hasPermission),
+    ),
   })).filter((group) => group.items.length > 0);
 
   return (
-    <div className="flex min-h-screen bg-[var(--color-background)] text-[var(--color-text)]">
-      {sidebarOpen && (
+    <div className="flex min-h-screen text-[var(--color-text)]">
+      {sidebarOpen ? (
         <div
-          className="fixed inset-0 z-20 bg-black/40 backdrop-blur-[1px] lg:hidden"
-          onClick={() => setSidebarOpen(false)}
+          className="animate-fade-in fixed inset-0 z-20 bg-[#0a0e1c]/50 backdrop-blur-sm lg:hidden"
+          onClick={close}
         />
-      )}
+      ) : null}
 
-      {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-30 flex w-64 flex-col border-r border-[var(--color-border)] bg-[var(--color-surface)] transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:shrink-0 lg:translate-x-0 ${
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+        className={`fixed inset-y-0 left-0 z-30 flex w-[232px] flex-col bg-[var(--color-ink)] text-white transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:shrink-0 lg:translate-x-0 ${
+          sidebarOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <div className="flex h-16 items-center justify-between border-b border-[var(--color-border)] px-5">
-          <div className="flex items-center gap-3 overflow-hidden">
+        {/* A soft glow of the brand colour behind the logo. */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 top-0 h-48 opacity-60"
+          style={{
+            background:
+              "radial-gradient(120% 80% at 0% 0%, color-mix(in oklab, var(--color-primary) 45%, transparent), transparent 70%)",
+          }}
+        />
+        <div className="relative flex h-14 items-center justify-between px-4">
+          <Link
+            to="/"
+            onClick={close}
+            className="flex min-w-0 items-center gap-2.5"
+          >
             {logoUrl ? (
               <img
                 src={resolveMediaUrl(logoUrl)}
-                alt={store?.name || 'Store Logo'}
-                className="h-9 w-9 rounded-[var(--radius-sm)] border border-[var(--color-border)] object-contain p-0.5"
+                alt=""
+                className="h-8 w-8 rounded-[var(--radius-sm)] bg-white/10 object-contain p-1 ring-1 ring-white/15"
               />
             ) : (
-              <div className="flex h-9 w-9 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--color-primary)] text-[var(--color-primary-foreground)] shadow-xs">
+              <span
+                style={{ background: "var(--gradient-brand)" }}
+                className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] text-white shadow-[var(--shadow-primary)] ring-1 ring-white/20"
+              >
                 <Store className="h-4 w-4" />
-              </div>
+              </span>
             )}
-            <div className="min-w-0">
-              <div className="truncate text-sm font-bold">{store?.name || 'Admin'}</div>
-              <div className="truncate text-[11px] text-[var(--color-text-muted)]">
-                Commerce Console
-              </div>
-            </div>
-          </div>
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-bold tracking-tight">
+                {store?.name || "Admin"}
+              </span>
+              <span className="block truncate text-[10.5px] font-medium text-white/50">
+                Admin console
+              </span>
+            </span>
+          </Link>
           <button
             type="button"
-            onClick={() => setSidebarOpen(false)}
-            className="rounded p-1 text-[var(--color-text-muted)] hover:bg-[var(--color-background)] lg:hidden"
+            aria-label="Close menu"
+            onClick={close}
+            className="rounded-[var(--radius-sm)] p-1.5 text-white/60 hover:bg-white/10 hover:text-white lg:hidden"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <nav className="flex-1 space-y-4 overflow-y-auto p-3">
+        <nav className="relative flex-1 space-y-4 overflow-y-auto px-2.5 pt-1 pb-3 [scrollbar-color:rgb(255_255_255/0.15)_transparent]">
           {groups.map((group) => (
-            <div key={group.title ?? 'main'} className="space-y-0.5">
+            <div key={group.title ?? "main"} className="space-y-0.5">
               {group.title ? (
-                <div className="px-3 pb-1 text-xs font-semibold text-[var(--color-text-muted)]">
+                <div className="px-2.5 pb-1 text-[10px] font-semibold tracking-[0.12em] text-white/40 uppercase">
                   {group.title}
                 </div>
               ) : null}
               {group.items.map(({ to, label, icon: Icon, badge }) => {
-                const count = dashboard && badge ? dashboard.attention[badge] : 0;
+                const count =
+                  dashboard && badge ? dashboard.attention[badge] : 0;
                 return (
                   <NavLink
                     key={to}
                     to={to}
-                    end={to === '/'}
-                    onClick={() => setSidebarOpen(false)}
+                    end={to === "/"}
+                    onClick={close}
                     className={({ isActive }) =>
-                      `flex items-center gap-3 rounded-[var(--radius-sm)] px-3 py-2 text-sm font-medium transition-colors ${
+                      `group relative flex items-center gap-2.5 rounded-[var(--radius-sm)] px-2.5 py-1 text-[13px] font-medium transition-colors ${
                         isActive
-                          ? 'bg-[var(--color-primary)] text-[var(--color-primary-foreground)]'
-                          : 'text-[var(--color-text-muted)] hover:bg-[var(--color-background)] hover:text-[var(--color-text)]'
+                          ? "bg-white/[0.09] text-white"
+                          : "text-white/65 hover:bg-white/[0.05] hover:text-white"
                       }`
                     }
                   >
-                    <Icon className="h-4 w-4 shrink-0" />
-                    <span className="flex-1">{label}</span>
-                    {count > 0 ? (
-                      <span className="rounded-full bg-[var(--color-error)] px-1.5 text-[11px] font-semibold text-white">
-                        {count > 99 ? '99+' : count}
-                      </span>
-                    ) : null}
+                    {({ isActive }) => (
+                      <>
+                        {isActive ? (
+                          <span
+                            aria-hidden
+                            className="absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-r-full bg-[var(--color-primary)]"
+                          />
+                        ) : null}
+                        <span
+                          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] transition-colors ${
+                            isActive
+                              ? "bg-[var(--color-primary)] text-[var(--color-primary-foreground)] shadow-[var(--shadow-primary)]"
+                              : "bg-white/[0.06] text-white/70 group-hover:text-white"
+                          }`}
+                        >
+                          <Icon className="h-3.5 w-3.5" />
+                        </span>
+                        <span className="flex-1 truncate">{label}</span>
+                        {count > 0 ? (
+                          <span className="min-w-[18px] rounded-full bg-[var(--color-error)] px-1 text-center text-[10px] leading-[18px] font-semibold text-white">
+                            {count > 99 ? "99+" : count}
+                          </span>
+                        ) : null}
+                      </>
+                    )}
                   </NavLink>
                 );
               })}
@@ -115,69 +169,90 @@ export function AdminLayout() {
           ))}
         </nav>
 
-        <div className="border-t border-[var(--color-border)] p-4">
+        <div className="relative p-2.5">
           <Link
             to="/account"
             title="My account"
-            onClick={() => setSidebarOpen(false)}
-            className="flex items-center gap-3"
+            onClick={close}
+            className="flex items-center gap-2.5 rounded-[var(--radius-md)] bg-white/[0.06] p-2 ring-1 ring-white/10 transition-colors hover:bg-white/[0.1]"
           >
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--color-primary)]/15 text-xs font-bold text-[var(--color-primary)]">
-              {(user?.name || 'A').charAt(0).toUpperCase()}
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-sm font-semibold">{user?.name}</div>
-              <div className="flex items-center gap-1 text-[11px] text-[var(--color-text-muted)]">
-                <ShieldCheck className="h-3 w-3 text-[var(--color-success)]" />
-                <span className="truncate">{user?.role.name}</span>
-              </div>
-            </div>
+            <span
+              style={{ background: "var(--gradient-brand)" }}
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white"
+            >
+              {initials(user?.name)}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[13px] font-semibold">
+                {user?.name}
+              </span>
+              <span className="block truncate text-[10.5px] text-white/50">
+                {user?.role.name}
+              </span>
+            </span>
+            <ChevronRight className="h-3.5 w-3.5 text-white/40" />
           </Link>
         </div>
       </aside>
 
-      {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-10 flex h-16 items-center justify-between border-b border-[var(--color-border)] bg-[var(--color-surface)]/95 px-4 backdrop-blur-xs lg:px-8">
-          <div className="flex min-w-0 flex-1 items-center gap-3">
+        {isDashboard ? (
+          <header className="sticky top-0 z-10 flex h-14 items-center justify-between gap-3 border-b border-[var(--color-line)] bg-[color-mix(in_oklab,var(--color-canvas)_80%,transparent)] px-4 backdrop-blur-xl lg:px-6">
+            <div className="flex min-w-0 flex-1 items-center gap-3">
+              <button
+                type="button"
+                aria-label="Open menu"
+                onClick={() => setSidebarOpen(true)}
+                className={`${HEADER_BUTTON} lg:hidden`}
+              >
+                <Menu className="h-3.5 w-3.5" />
+              </button>
+              <GlobalSearch />
+            </div>
+
+            <div className="flex items-center gap-2">
+              <NotificationBell />
+              <button
+                type="button"
+                onClick={toggleMode}
+                aria-label={`Switch to ${mode === "light" ? "dark" : "light"} mode`}
+                title={`Switch to ${mode === "light" ? "dark" : "light"} mode`}
+                className={HEADER_BUTTON}
+              >
+                {mode === "light" ? (
+                  <Moon className="h-3.5 w-3.5" />
+                ) : (
+                  <Sun className="h-3.5 w-3.5" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => void logout()}
+                className={`${HEADER_BUTTON} text-[var(--color-error)]`}
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Sign out</span>
+              </button>
+            </div>
+          </header>
+        ) : (
+          <div className="flex h-12 items-center border-b border-[var(--color-line)] px-4 lg:hidden">
             <button
               type="button"
+              aria-label="Open menu"
               onClick={() => setSidebarOpen(true)}
-              className="rounded-[var(--radius-sm)] border border-[var(--color-border)] p-2 hover:bg-[var(--color-background)] lg:hidden"
+              className={HEADER_BUTTON}
             >
-              <Menu className="h-5 w-5" />
-            </button>
-
-            <GlobalSearch />
-          </div>
-
-          <div className="ml-3 flex items-center gap-2">
-            <NotificationBell />
-
-            <button
-              type="button"
-              onClick={toggleMode}
-              title={`Switch to ${mode === 'light' ? 'dark' : 'light'} mode`}
-              className="flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--color-border)] px-3 py-2 text-xs font-medium transition-colors hover:bg-[var(--color-background)]"
-            >
-              {mode === 'light' ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />}
-              <span className="hidden capitalize sm:inline">{mode}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => void logout()}
-              className="flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--color-border)] px-3 py-2 text-xs font-medium text-[var(--color-error)] transition-colors hover:bg-[var(--color-error)]/10"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Logout</span>
+              <Menu className="h-3.5 w-3.5" />
             </button>
           </div>
-        </header>
+        )}
 
-        <main className="mx-auto w-full max-w-7xl flex-1 p-4 lg:p-8">
+        <main className="mx-auto w-full max-w-[1600px] flex-1 p-4 lg:px-6 lg:py-5">
           <Suspense fallback={<LoadState />}>
-            <Outlet />
+            <div className="animate-rise">
+              <Outlet />
+            </div>
           </Suspense>
         </main>
       </div>

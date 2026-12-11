@@ -66,7 +66,7 @@ export function BannersPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader
         title="App banners"
         description="Shown at the top of the app's home screen, in this order. Without any, the app picks offers itself."

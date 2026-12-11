@@ -26,7 +26,7 @@ export function AuditLogsPage() {
   const [viewing, setViewing] = useState<AuditLog | null>(null);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader title="Audit logs" description="Who changed what, and when.">
         <ExportButton path="/audit-logs/export" query={params.filterQuery} filename="audit-logs" />
       </PageHeader>
@@ -103,7 +103,7 @@ export function AuditLogsPage() {
             <dd>{viewing.ip ?? '—'}</dd>
           </dl>
           {viewing.metadata && Object.keys(viewing.metadata).length > 0 ? (
-            <pre className="max-h-72 overflow-auto rounded-[var(--radius-sm)] bg-[var(--color-background)] p-3 text-xs">
+            <pre className="max-h-72 overflow-auto rounded-[var(--radius-md)] bg-[var(--color-fill)] p-3 text-xs">
               {JSON.stringify(viewing.metadata, null, 2)}
             </pre>
           ) : null}

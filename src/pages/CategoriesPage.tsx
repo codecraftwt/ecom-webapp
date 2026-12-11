@@ -93,7 +93,7 @@ export function CategoriesPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader title="Categories" description="How products are grouped in the app, in this order.">
         {canWrite ? (
           <Button variant="primary" icon={Plus} onClick={() => setEditing({})}>

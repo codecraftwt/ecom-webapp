@@ -92,13 +92,13 @@ function SettingsForm({ store }: { store: StoreConfig }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5">
+    <form onSubmit={handleSubmit} className="space-y-4">
       <PageHeader title="Settings" description="These apply to the app and the admin panel.">
         <Button type="submit" variant="primary" loading={save.isPending}>
           Save settings
         </Button>
       </PageHeader>
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="grid items-start gap-3 lg:grid-cols-2">
         <Card title="Store">
           <div className="space-y-3">
             <Field label="Name">

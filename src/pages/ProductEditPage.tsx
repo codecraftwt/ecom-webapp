@@ -110,7 +110,7 @@ function ProductForm({ product }: { product?: Product }) {
 
   return (
     <>
-      <form onSubmit={handleSubmit} className="space-y-5">
+      <form onSubmit={handleSubmit} className="space-y-4">
         <Link
           to="/products"
           className="inline-flex items-center gap-1 text-sm text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
@@ -145,7 +145,7 @@ function ProductForm({ product }: { product?: Product }) {
           ) : null}
         </PageHeader>
 
-        <fieldset disabled={!canWrite} className="grid items-start gap-4 lg:grid-cols-3">
+        <fieldset disabled={!canWrite} className="grid items-start gap-3 lg:grid-cols-3">
           <div className="min-w-0 space-y-4 lg:col-span-2">
             <Card title="Details">
               <div className="space-y-3">
@@ -260,8 +260,8 @@ function RecentMovements({ product }: { product: Product }) {
     `/products/${product._id}/inventory-logs`,
   );
   return (
-    <div className="mt-6 space-y-3">
-      <h2 className="text-lg font-bold">Stock movements</h2>
+    <div className="mt-4 space-y-3">
+      <h2 className="text-base font-bold">Stock movements</h2>
       <DataTable
         rows={data}
         rowId={(l) => l._id}

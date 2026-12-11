@@ -28,7 +28,7 @@ export function AccountPage() {
   }
 
   return (
-    <div className="max-w-xl space-y-5">
+    <div className="max-w-xl space-y-4">
       <PageHeader title="My account" />
       <Card>
         <div className="space-y-1 text-sm">

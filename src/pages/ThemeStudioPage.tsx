@@ -1,6 +1,7 @@
 import { Check, Save, Upload } from 'lucide-react';
 import { type ChangeEvent, type FormEvent, useEffect, useState } from 'react';
 import { apiFetch, errorMessage, resolveMediaUrl, uploadImage } from '../lib/api';
+import { Button, CARD, PageHeader } from '../components/ui';
 import { toast } from '../stores/feedbackStore';
 import { useThemeStore } from '../stores/themeStore';
 import type { StoreConfig, StoreTheme, ThemeColorTokens } from '../types/platform';
@@ -122,29 +123,20 @@ export function ThemeStudioPage() {
   const activeColors = draftTheme.colors[editingMode];
 
   return (
-    <form onSubmit={handleSave} className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold">White-Label Theme Studio</h1>
-          <p className="text-sm text-[var(--color-text-muted)]">
-            Customize store branding, logos, and color tokens for Web and Mobile.
-          </p>
-        </div>
+    <form onSubmit={handleSave} className="space-y-4">
+      <PageHeader
+        title="Theme Studio"
+        description="Branding, logo and colours for the app and this admin panel."
+      >
+        <Button type="submit" variant="primary" loading={saving} icon={savedBanner ? Check : Save}>
+          {savedBanner ? 'Saved' : 'Save changes'}
+        </Button>
+      </PageHeader>
 
-        <button
-          type="submit"
-          disabled={saving}
-          className="inline-flex items-center gap-2 rounded-[var(--radius-sm)] bg-[var(--color-primary)] px-4 py-2 text-sm font-semibold text-[var(--color-primary-foreground)] disabled:opacity-60"
-        >
-          {savedBanner ? <Check className="h-4 w-4" /> : <Save className="h-4 w-4" />}
-          <span>{saving ? 'Saving...' : savedBanner ? 'Saved!' : 'Save Changes'}</span>
-        </button>
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-3 lg:grid-cols-2">
         {/* Branding Card */}
-        <div className="space-y-4 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
-          <h2 className="text-base font-semibold">Store Branding</h2>
+        <div className={`${CARD} space-y-4 p-4`}>
+          <h2 className="text-[15px] font-semibold tracking-tight">Store Branding</h2>
 
           <div>
             <label className="mb-1 block text-sm font-medium">Store Name</label>
@@ -153,7 +145,7 @@ export function ThemeStudioPage() {
               required
               value={storeName}
               onChange={(e) => setStoreName(e.target.value)}
-              className="w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-background)] px-3 py-2 text-sm"
+              className="w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm shadow-[var(--shadow-xs)]"
             />
           </div>
 
@@ -163,7 +155,7 @@ export function ThemeStudioPage() {
               type="text"
               value={tagline}
               onChange={(e) => setTagline(e.target.value)}
-              className="w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-background)] px-3 py-2 text-sm"
+              className="w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm shadow-[var(--shadow-xs)]"
             />
           </div>
 
@@ -180,9 +172,11 @@ export function ThemeStudioPage() {
                 setDraftTheme(next);
                 applyThemeToDom(next, mode);
               }}
-              className="w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-background)] px-3 py-2 text-sm"
+              className="w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm shadow-[var(--shadow-xs)]"
             >
-              <option value="Poppins, system-ui, sans-serif">Poppins (Default)</option>
+              <option value="Inter, system-ui, sans-serif">Inter (Default)</option>
+              <option value="Plus Jakarta Sans, system-ui, sans-serif">Plus Jakarta Sans</option>
+              <option value="Poppins, system-ui, sans-serif">Poppins</option>
               <option value="Montserrat, system-ui, sans-serif">Montserrat</option>
               <option value="Rubik, system-ui, sans-serif">Rubik</option>
               <option value="Intrepid, system-ui, sans-serif">Intrepid</option>
@@ -191,7 +185,7 @@ export function ThemeStudioPage() {
 
           <div>
             <label className="mb-1.5 block text-sm font-medium">Store Logo (Stored in MongoDB GridFS)</label>
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-3">
               {draftTheme.branding.logoLightUrl && (
                 <img
                   src={resolveMediaUrl(draftTheme.branding.logoLightUrl)}
@@ -199,7 +193,7 @@ export function ThemeStudioPage() {
                   className="h-12 w-12 rounded-[var(--radius-sm)] border border-[var(--color-border)] object-contain p-1"
                 />
               )}
-              <label className="inline-flex cursor-pointer items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--color-border)] px-3 py-2 text-sm hover:bg-[var(--color-background)]">
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--color-border)] px-3 py-2 text-sm hover:bg-[var(--color-fill)]">
                 <Upload className="h-4 w-4" />
                 <span>{uploading ? 'Uploading...' : 'Upload Logo'}</span>
                 <input
@@ -214,9 +208,9 @@ export function ThemeStudioPage() {
         </div>
 
         {/* Color Tokens Card */}
-        <div className="space-y-4 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
+        <div className={`${CARD} space-y-4 p-4`}>
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold">Color Tokens</h2>
+            <h2 className="text-[15px] font-semibold tracking-tight">Color Tokens</h2>
             <div className="flex rounded-[var(--radius-sm)] border border-[var(--color-border)] p-0.5 text-xs">
               {(['light', 'dark'] as const).map((m) => (
                 <button
@@ -239,7 +233,7 @@ export function ThemeStudioPage() {
             {EDITABLE_COLOR_KEYS.map(({ key, label }) => (
               <label
                 key={key}
-                className="flex items-center justify-between rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-background)] px-2.5 py-2 text-xs"
+                className="flex items-center justify-between rounded-[var(--radius-sm)] border border-[var(--color-line)] bg-[var(--color-fill)] px-2.5 py-2 text-xs"
               >
                 <span className="truncate pr-2">{label}</span>
                 <input

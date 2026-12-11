@@ -39,7 +39,7 @@ export function StaffRolesPage() {
       : hasPermission('roles:write');
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader title="Staff & roles" description="Who can sign in here and what they can do.">
         {canCreate ? (
           <Button variant="primary" icon={Plus} onClick={() => setCreating(true)}>
@@ -366,7 +366,7 @@ function RoleModal({ role, onClose }: { role?: Role; onClose: () => void }) {
           />
         </Field>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {PERMISSION_GROUPS.map((group) => (
           <fieldset key={group.title} className="space-y-1.5">
             <legend className="mb-1 text-sm font-semibold">{group.title}</legend>

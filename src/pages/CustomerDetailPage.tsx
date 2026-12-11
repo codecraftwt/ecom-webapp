@@ -105,7 +105,7 @@ export function CustomerDetailPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <Link
         to="/customers"
         className="inline-flex items-center gap-1 text-sm text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
@@ -154,7 +154,7 @@ export function CustomerDetailPage() {
         ) : null}
       </PageHeader>
 
-      <div className="grid items-start gap-4 lg:grid-cols-3">
+      <div className="grid items-start gap-3 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
           <Card
             title={`${plural(customer.stats.ordersCount, 'order')}, ${formatMoney(customer.stats.totalSpent)} spent`}
@@ -166,12 +166,12 @@ export function CustomerDetailPage() {
               ) : null
             }
           >
-            <div className="divide-y divide-[var(--color-border)]">
+            <div className="divide-y divide-[var(--color-line)]">
               {recentOrders.map((o) => (
                 <Link
                   key={o._id}
                   to={`/orders/${o._id}`}
-                  className="flex items-center justify-between gap-3 py-2.5 text-sm hover:text-[var(--color-primary)]"
+                  className="flex items-center justify-between gap-3 py-1.5 text-sm hover:text-[var(--color-primary)]"
                 >
                   <span>
                     <span className="font-semibold">{o.orderNumber}</span>
@@ -205,7 +205,7 @@ export function CustomerDetailPage() {
               {addresses.map((a, i) => (
                 <div
                   key={a.id ?? i}
-                  className="rounded-[var(--radius-sm)] border border-[var(--color-border)] p-3 text-sm"
+                  className="rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-fill)] p-3.5 text-sm"
                 >
                   <div className="flex items-center justify-between">
                     <span className="flex items-center gap-2 font-medium">
@@ -248,9 +248,9 @@ export function CustomerDetailPage() {
 
           {reviews.length > 0 ? (
             <Card title="Reviews">
-              <div className="divide-y divide-[var(--color-border)]">
+              <div className="divide-y divide-[var(--color-line)]">
                 {reviews.map((r) => (
-                  <div key={r._id} className="py-2.5 text-sm">
+                  <div key={r._id} className="py-1.5 text-sm">
                     <div className="flex items-center justify-between gap-3">
                       <span className="font-medium">
                         {r.rating}/5 · {r.product?.title ?? 'Deleted product'}

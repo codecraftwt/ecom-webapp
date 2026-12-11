@@ -39,9 +39,9 @@ export function NotificationBell() {
         type="button"
         aria-label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
         onClick={() => setOpen((v) => !v)}
-        className="relative rounded-[var(--radius-sm)] border border-[var(--color-border)] p-2 hover:bg-[var(--color-background)]"
+        className="relative flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] border border-[var(--color-line)] bg-[var(--color-surface)] shadow-[var(--shadow-xs)] transition-colors hover:bg-[var(--color-fill)]"
       >
-        <Bell className="h-4 w-4" />
+        <Bell className="h-3.5 w-3.5" />
         {unread > 0 ? (
           <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--color-error)] px-1 text-[10px] font-bold text-white">
             {unread > 99 ? '99+' : unread}
@@ -51,10 +51,10 @@ export function NotificationBell() {
       {open ? (
         <div
           tabIndex={-1}
-          className="absolute right-0 z-30 mt-2 w-80 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-3 shadow-lg"
+          className="animate-pop-in absolute right-0 z-30 mt-2 w-[22rem] max-w-[calc(100vw-2rem)] rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-surface)] p-3 shadow-[var(--shadow-pop)]"
         >
-          <div className="mb-2 flex items-center justify-between text-xs font-semibold">
-            <span>Notifications</span>
+          <div className="mb-2 flex items-center justify-between px-1 text-xs font-semibold">
+            <span className="text-sm">Notifications</span>
             {unread > 0 ? (
               <button
                 type="button"
@@ -72,7 +72,9 @@ export function NotificationBell() {
                 type="button"
                 onClick={() => openItem(n)}
                 className={`block w-full rounded-[var(--radius-sm)] p-2.5 text-left ${
-                  n.isRead ? 'bg-[var(--color-background)]' : 'bg-[var(--color-primary)]/10'
+                  n.isRead
+                    ? 'hover:bg-[var(--color-fill)]'
+                    : 'bg-[color-mix(in_oklab,var(--color-primary)_8%,transparent)] hover:bg-[color-mix(in_oklab,var(--color-primary)_12%,transparent)]'
                 }`}
               >
                 <div className="font-semibold">{n.title}</div>

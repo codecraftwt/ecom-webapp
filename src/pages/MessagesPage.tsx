@@ -24,7 +24,7 @@ export function MessagesPage() {
   });
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader
         title="Customer messages"
         description="News and offers shown under Notifications in the app."

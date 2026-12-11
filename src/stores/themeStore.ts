@@ -102,5 +102,6 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
     root.style.setProperty('--font-sans', theme.typography.fontFamily);
     root.style.setProperty('--font-heading', theme.typography.headingFontFamily);
     root.style.colorScheme = mode;
+    root.dataset.mode = mode;
   },
 }));

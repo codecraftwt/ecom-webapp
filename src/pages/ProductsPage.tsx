@@ -89,7 +89,7 @@ export function ProductsPage() {
   }));
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader title="Products" description="Everything you sell, with prices and stock.">
         <ExportButton path="/products/export" query={params.filterQuery} filename="products" />
         {canWrite ? (

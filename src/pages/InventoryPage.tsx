@@ -48,7 +48,7 @@ export function InventoryPage() {
   const [editing, setEditing] = useState<StockTarget[] | null>(null);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader title="Inventory" description="Stock of every variant.">
         <LinkButton to="/inventory/movements" icon={History}>
           Stock movements
@@ -57,7 +57,7 @@ export function InventoryPage() {
       </PageHeader>
 
       {data ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <StatCard
             label="Units in stock"
             icon={Boxes}

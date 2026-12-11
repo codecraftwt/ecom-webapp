@@ -26,7 +26,7 @@ export function FeedbackHost() {
         {toasts.map((t) => (
           <div
             key={t.id}
-            className="flex items-start gap-2 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-3 text-sm shadow-lg"
+            className="animate-pop-in flex items-start gap-2.5 rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-surface)] p-3.5 text-sm shadow-[var(--shadow-pop)]"
           >
             {t.tone === 'success' ? (
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-success)]" />

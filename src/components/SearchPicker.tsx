@@ -44,7 +44,7 @@ export function SearchPicker<T extends { _id: string }>({
         }}
       />
       {open ? (
-        <div className="absolute inset-x-0 z-10 mt-1 max-h-64 overflow-y-auto rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-lg">
+        <div className="animate-pop-in absolute inset-x-0 z-10 mt-1.5 max-h-64 overflow-y-auto rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-surface)] p-1 shadow-[var(--shadow-pop)]">
           {data?.items.map((item) => (
             <button
               key={item._id}
@@ -54,7 +54,7 @@ export function SearchPicker<T extends { _id: string }>({
                 setText('');
                 setOpen(false);
               }}
-              className="block w-full px-3 py-2 text-left text-sm hover:bg-[var(--color-background)]"
+              className="block w-full rounded-[var(--radius-sm)] px-3 py-2 text-left text-sm hover:bg-[var(--color-fill)]"
             >
               {label(item)}
               {detail ? (

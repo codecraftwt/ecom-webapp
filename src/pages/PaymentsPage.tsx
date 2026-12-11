@@ -52,7 +52,7 @@ export function PaymentsPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader
         title="Payments"
         description="Record what has been received. Refunds are made from the order."
@@ -61,7 +61,7 @@ export function PaymentsPage() {
       </PageHeader>
 
       {data ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <StatCard
             label="Collected"
             value={formatMoney(data.summary.collected)}

@@ -5,7 +5,7 @@ import { errorMessage } from '../../lib/api';
 import { formatNumber } from '../../lib/format';
 import type { Pagination as PaginationMeta } from '../../types/platform';
 import { Button, IconButton } from './controls';
-import { LoadState } from './layout';
+import { CARD, LoadState } from './layout';
 
 export interface Column<T> {
   key: string;
@@ -44,16 +44,16 @@ export function DataTable<T>({
   const allSelected = pageIds.length > 0 && pageIds.every((id) => selection?.ids.includes(id));
 
   return (
-    <div className="overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]">
+    <div className={`${CARD} overflow-hidden`}>
       {!rows ? (
         <LoadState error={error ? errorMessage(error) : null} onRetry={onRetry} />
       ) : (
         <div className={`overflow-x-auto ${loading ? 'opacity-60' : ''}`}>
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-[var(--color-border)] bg-[var(--color-background)] text-xs text-[var(--color-text-muted)]">
+            <thead className="border-b border-[var(--color-line)] bg-[var(--color-fill)] text-[10.5px] tracking-wider text-[var(--color-text-muted)] uppercase">
               <tr>
                 {selection ? (
-                  <th className="w-10 px-4 py-3">
+                  <th className="w-9 px-3 py-2">
                     <input
                       type="checkbox"
                       aria-label="Select all rows on this page"
@@ -74,13 +74,13 @@ export function DataTable<T>({
                             : 'ascending'
                           : undefined
                       }
-                      className={`whitespace-nowrap px-4 py-3 font-semibold ${c.right ? 'text-right' : ''}`}
+                      className={`whitespace-nowrap px-3 py-2 font-semibold ${c.right ? 'text-right' : ''}`}
                     >
                       {c.sort && params ? (
                         <button
                           type="button"
                           onClick={() => params.toggleSort(c.sort!)}
-                          className={`inline-flex items-center gap-1 hover:text-[var(--color-text)] ${
+                          className={`inline-flex items-center gap-1 tracking-wider uppercase hover:text-[var(--color-text)] ${
                             active ? 'text-[var(--color-text)]' : ''
                           }`}
                         >
@@ -101,12 +101,12 @@ export function DataTable<T>({
                 })}
               </tr>
             </thead>
-            <tbody className="divide-y divide-[var(--color-border)]">
+            <tbody className="divide-y divide-[var(--color-line)]">
               {rows.length === 0 ? (
                 <tr>
                   <td
                     colSpan={visible.length + (selection ? 1 : 0)}
-                    className="px-4 py-12 text-center text-[var(--color-text-muted)]"
+                    className="px-3 py-12 text-center text-[var(--color-text-muted)]"
                   >
                     {empty}
                   </td>
@@ -120,12 +120,12 @@ export function DataTable<T>({
                       key={id}
                       className={
                         selected
-                          ? 'bg-[var(--color-primary)]/5'
-                          : 'hover:bg-[var(--color-background)]/50'
+                          ? 'bg-[color-mix(in_oklab,var(--color-primary)_7%,transparent)]'
+                          : 'transition-colors hover:bg-[var(--color-fill)]'
                       }
                     >
                       {selection ? (
-                        <td className="px-4 py-3">
+                        <td className="px-3 py-1.5">
                           <input
                             type="checkbox"
                             aria-label="Select row"
@@ -141,7 +141,7 @@ export function DataTable<T>({
                         </td>
                       ) : null}
                       {visible.map((c) => (
-                        <td key={c.key} className={`px-4 py-3 ${c.right ? 'text-right' : ''}`}>
+                        <td key={c.key} className={`px-3 py-1.5 align-middle ${c.right ? 'text-right tabular-nums' : ''}`}>
                           {c.render(row)}
                         </td>
                       ))}
@@ -169,7 +169,7 @@ function Pagination({ meta, params }: { meta: PaginationMeta; params: ListParams
 
   if (total === 0) return null;
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-border)] px-4 py-2.5 text-xs text-[var(--color-text-muted)]">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-line)] bg-[var(--color-fill)] px-3 py-1.5 text-xs text-[var(--color-text-muted)]">
       <div className="flex items-center gap-3">
         <span>
           {formatNumber((page - 1) * limit + 1)}–{formatNumber(Math.min(page * limit, total))} of{' '}
@@ -179,7 +179,7 @@ function Pagination({ meta, params }: { meta: PaginationMeta; params: ListParams
           aria-label="Rows per page"
           value={limit}
           onChange={(e) => params.set({ limit: e.target.value })}
-          className="rounded border border-[var(--color-border)] bg-[var(--color-surface)] px-1.5 py-1"
+          className="rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface)] px-1 py-0.5"
         >
           {[...new Set([20, 50, 100, limit])]
             .sort((a, b) => a - b)
@@ -222,8 +222,13 @@ export function BulkBar({
 }) {
   if (count === 0) return null;
   return (
-    <div className="sticky top-16 z-[5] flex flex-wrap items-center gap-2 rounded-[var(--radius-md)] border border-[var(--color-primary)]/40 bg-[var(--color-surface)] px-4 py-2.5 shadow-sm">
-      <span className="mr-1 text-sm font-semibold">{count} selected</span>
+    <div className="animate-rise sticky top-3 z-[5] flex flex-wrap items-center gap-2 rounded-[var(--radius-md)] border border-[color-mix(in_oklab,var(--color-primary)_35%,var(--color-line))] bg-[var(--color-surface)]/95 px-3 py-2 shadow-[var(--shadow-pop)] backdrop-blur">
+      <span className="mr-1 inline-flex items-center gap-2 text-sm font-semibold">
+        <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--color-primary)] px-1.5 text-xs text-[var(--color-primary-foreground)]">
+          {count}
+        </span>
+        selected
+      </span>
       {children}
       <Button small icon={X} onClick={onClear} className="ml-auto">
         Clear

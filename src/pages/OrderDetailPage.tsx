@@ -52,7 +52,7 @@ export function OrderDetailPage() {
   ];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <Link
         to="/orders"
         className="inline-flex items-center gap-1 text-sm text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
@@ -85,10 +85,10 @@ export function OrderDetailPage() {
           : null}
       </PageHeader>
 
-      <div className="grid items-start gap-4 lg:grid-cols-3">
+      <div className="grid items-start gap-3 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
           <Card title="Items">
-            <div className="divide-y divide-[var(--color-border)]">
+            <div className="divide-y divide-[var(--color-line)]">
               {order.items.map((item) => (
                 <div key={item.sku} className="flex items-center gap-3 py-3 text-sm">
                   <Thumb url={item.imageUrl} />
@@ -110,7 +110,7 @@ export function OrderDetailPage() {
                 </div>
               ))}
             </div>
-            <dl className="ml-auto max-w-xs space-y-1.5 border-t border-[var(--color-border)] pt-3 text-sm">
+            <dl className="mt-2 ml-auto max-w-xs space-y-1.5 rounded-[var(--radius-md)] bg-[var(--color-fill)] p-4 text-sm">
               {totals
                 .filter(([label, value]) => value !== 0 || label === 'Subtotal')
                 .map(([label, value]) => (
@@ -127,10 +127,20 @@ export function OrderDetailPage() {
           </Card>
 
           <Card title="History">
-            <ol className="space-y-3">
-              {[...order.timeline].reverse().map((entry, i) => (
-                <li key={i} className="flex gap-3 text-sm">
-                  <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[var(--color-primary)]" />
+            <ol>
+              {[...order.timeline].reverse().map((entry, i, all) => (
+                <li key={i} className="relative flex gap-3 pb-5 text-sm last:pb-0">
+                  {i < all.length - 1 ? (
+                    <span
+                      aria-hidden
+                      className="absolute top-4 bottom-0 left-[5px] w-px bg-[var(--color-line)]"
+                    />
+                  ) : null}
+                  <span
+                    className={`relative mt-1 h-[11px] w-[11px] shrink-0 rounded-full ring-4 ring-[var(--color-surface)] ${
+                      i === 0 ? 'bg-[var(--color-primary)]' : 'bg-[var(--color-border)]'
+                    }`}
+                  />
                   <div>
                     <span className="font-medium">{humanize(entry.status)}</span>
                     {entry.note ? <div>{entry.note}</div> : null}

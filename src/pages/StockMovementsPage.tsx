@@ -13,7 +13,7 @@ export function StockMovementsPage() {
     params.query,
   );
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader title="Stock movements" description="Every change in stock, who made it and why.">
         <LinkButton to="/inventory" icon={ArrowLeft}>
           Inventory

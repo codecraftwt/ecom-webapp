@@ -83,10 +83,10 @@ export function GlobalSearch() {
 
   return (
     <div
-      className="relative w-full max-w-md"
+      className="relative w-full max-w-lg"
       onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}
     >
-      <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-[var(--color-text-muted)]" />
+      <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[var(--color-text-muted)]" />
       <input
         ref={inputRef}
         type="text"
@@ -104,13 +104,13 @@ export function GlobalSearch() {
             go(groups[0].items[0].to);
           }
         }}
-        className="w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-background)] py-2 pr-3 pl-9 text-sm"
+        className="h-8 w-full rounded-full border border-[var(--color-line)] bg-[var(--color-surface)] pr-4 pl-8 text-sm shadow-[var(--shadow-xs)] transition-[border-color,box-shadow] placeholder:text-[var(--color-text-muted)]"
       />
       {open && q.length >= 2 && data ? (
-        <div className="absolute inset-x-0 z-30 mt-1 max-h-96 overflow-y-auto rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-2 shadow-lg">
+        <div className="animate-pop-in absolute inset-x-0 z-30 mt-2 max-h-96 overflow-y-auto rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-surface)] p-2 shadow-[var(--shadow-pop)]">
           {groups.map((group) => (
             <div key={group.title}>
-              <div className="px-2 py-1 text-xs font-semibold text-[var(--color-text-muted)]">
+              <div className="px-2 pt-2 pb-1 text-[10.5px] font-semibold tracking-wider text-[var(--color-text-muted)] uppercase">
                 {group.title}
               </div>
               {group.items.map((item) => (
@@ -118,7 +118,7 @@ export function GlobalSearch() {
                   key={item.to}
                   type="button"
                   onClick={() => go(item.to)}
-                  className="block w-full rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-sm hover:bg-[var(--color-background)]"
+                  className="block w-full rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-sm hover:bg-[var(--color-fill)]"
                 >
                   <span className="block truncate font-medium">{item.label}</span>
                   <span className="block truncate text-xs text-[var(--color-text-muted)]">

@@ -154,7 +154,7 @@ function OrderForm({ initialCustomer }: { initialCustomer?: Customer }) {
 
   return (
     <>
-      <form onSubmit={handleSubmit} className="space-y-5">
+      <form onSubmit={handleSubmit} className="space-y-4">
         <PageHeader title="New order" description="For orders taken by phone, chat or in person.">
           <Button onClick={() => navigate(-1)}>Cancel</Button>
           <Button type="submit" variant="primary" loading={create.isPending}>
@@ -162,7 +162,7 @@ function OrderForm({ initialCustomer }: { initialCustomer?: Customer }) {
           </Button>
         </PageHeader>
 
-        <div className="grid items-start gap-4 lg:grid-cols-3">
+        <div className="grid items-start gap-3 lg:grid-cols-3">
           <div className="space-y-4 lg:col-span-2">
             <Card title="Products">
               <SearchPicker<Product>
@@ -174,7 +174,7 @@ function OrderForm({ initialCustomer }: { initialCustomer?: Customer }) {
                 }
                 onPick={addProduct}
               />
-              <div className="mt-3 divide-y divide-[var(--color-border)]">
+              <div className="mt-3 divide-y divide-[var(--color-line)]">
                 {lines.map((line, i) => {
                   const variant = variantOf(line);
                   const usedElsewhere = lines.filter((_, j) => j !== i).map((l) => l.sku);

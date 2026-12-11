@@ -64,7 +64,7 @@ export function ReportsPage() {
   const isText = (c: ReportColumn) => c.type === 'text' || c.type === 'date';
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader title="Reports" description="Cancelled orders are left out of sales figures.">
         <DateRange
           from={params.get('from')}
@@ -120,7 +120,7 @@ export function ReportsPage() {
           ) : null}
           <Card className="overflow-x-auto p-0!">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-[var(--color-border)] bg-[var(--color-background)] text-xs text-[var(--color-text-muted)]">
+              <thead className="border-b border-[var(--color-line)] bg-[var(--color-fill)] text-[11px] tracking-wider text-[var(--color-text-muted)] uppercase">
                 <tr>
                   {data.columns.map((c) => (
                     <th
@@ -132,13 +132,13 @@ export function ReportsPage() {
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[var(--color-border)]">
+              <tbody className="divide-y divide-[var(--color-line)]">
                 {data.rows.map((row, i) => (
-                  <tr key={i}>
+                  <tr key={i} className="transition-colors hover:bg-[var(--color-fill)]">
                     {data.columns.map((c) => (
                       <td
                         key={c.key}
-                        className={`px-4 py-2.5 ${isText(c) ? '' : 'text-right tabular-nums'}`}
+                        className={`px-4 py-3 ${isText(c) ? '' : 'text-right tabular-nums'}`}
                       >
                         {formatCell(c, row[c.key])}
                       </td>
@@ -157,7 +157,7 @@ export function ReportsPage() {
                 ) : null}
               </tbody>
               {data.rows.length > 0 && data.columns.some((c) => c.total) ? (
-                <tfoot className="border-t-2 border-[var(--color-border)] font-semibold">
+                <tfoot className="border-t border-[var(--color-border)] bg-[var(--color-fill)] font-semibold">
                   <tr>
                     {data.columns.map((c, i) => (
                       <td

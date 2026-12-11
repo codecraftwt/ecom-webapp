@@ -25,7 +25,7 @@ export function NotificationsPage() {
   });
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader
         title="Notifications"
         description="New orders, refunds, low stock and reviews."

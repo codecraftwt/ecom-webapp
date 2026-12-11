@@ -12,16 +12,16 @@ type ButtonVariant = 'primary' | 'outline' | 'danger';
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
   primary:
-    'bg-[var(--color-primary)] text-[var(--color-primary-foreground)] font-semibold hover:opacity-90',
+    'bg-[var(--color-primary)] text-[var(--color-primary-foreground)] font-semibold shadow-[var(--shadow-primary)] hover:brightness-110 active:brightness-95',
   outline:
-    'border border-[var(--color-border)] bg-[var(--color-surface)] font-medium hover:bg-[var(--color-background)]',
+    'border border-[var(--color-line)] bg-[var(--color-surface)] font-medium text-[var(--color-text)] shadow-[var(--shadow-xs)] hover:bg-[var(--color-fill)] hover:border-[var(--color-border)]',
   danger:
-    'border border-[var(--color-error)]/50 text-[var(--color-error)] font-medium hover:bg-[var(--color-error)]/10',
+    'border border-[var(--color-error)]/30 bg-[var(--color-surface)] text-[var(--color-error)] font-medium shadow-[var(--shadow-xs)] hover:bg-[var(--color-error)]/8',
 };
 
 function buttonClass(variant: ButtonVariant, small?: boolean): string {
-  return `inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sm)] transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-    small ? 'px-2.5 py-1.5 text-xs' : 'px-3.5 py-2 text-sm'
+  return `inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sm)] transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none ${
+    small ? 'h-7 px-2.5 text-xs' : 'h-8 px-3 text-sm'
   } ${BUTTON_VARIANTS[variant]}`;
 }
 
@@ -49,9 +49,9 @@ export function Button({
       {...rest}
     >
       {loading ? (
-        <Loader2 className="h-4 w-4 animate-spin" />
+        <Loader2 className="h-3.5 w-3.5 animate-spin" />
       ) : Icon ? (
-        <Icon className={small ? 'h-3.5 w-3.5' : 'h-4 w-4'} />
+        <Icon className={small ? 'h-3 w-3' : 'h-3.5 w-3.5'} />
       ) : null}
       {children}
     </button>
@@ -73,7 +73,7 @@ export function LinkButton({
 }) {
   return (
     <Link to={to} className={buttonClass(variant, small)}>
-      {Icon ? <Icon className={small ? 'h-3.5 w-3.5' : 'h-4 w-4'} /> : null}
+      {Icon ? <Icon className={small ? 'h-3 w-3' : 'h-3.5 w-3.5'} /> : null}
       {children}
     </Link>
   );
@@ -94,20 +94,20 @@ export function IconButton({
       type="button"
       title={label}
       aria-label={label}
-      className={`rounded p-1.5 hover:bg-[var(--color-background)] disabled:opacity-40 ${
+      className={`rounded-[var(--radius-sm)] p-1 transition-colors hover:bg-[var(--color-fill-strong)] disabled:opacity-40 ${
         danger
           ? 'text-[var(--color-error)]'
           : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
       }`}
       {...rest}
     >
-      <Icon className="h-4 w-4" />
+      <Icon className="h-3.5 w-3.5" />
     </button>
   );
 }
 
 const CONTROL =
-  'w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-background)] px-3 py-2 text-sm text-[var(--color-text)] disabled:opacity-60';
+  'w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1.5 text-sm text-[var(--color-text)] shadow-[var(--shadow-xs)] transition-[border-color,box-shadow] placeholder:text-[var(--color-text-muted)]/70 hover:border-[color-mix(in_oklab,var(--color-border)_60%,var(--color-text-muted))] disabled:opacity-60';
 
 export function Input({ className = '', ...rest }: InputHTMLAttributes<HTMLInputElement>) {
   return <input type="text" className={`${CONTROL} ${className}`} {...rest} />;
@@ -151,7 +151,7 @@ export function Field({
 }) {
   return (
     <label className={`block ${className}`}>
-      <span className="mb-1 block text-sm font-medium">{label}</span>
+      <span className="mb-1 block text-xs font-medium text-[var(--color-text)]">{label}</span>
       {children}
       {hint ? (
         <span className="mt-1 block text-xs text-[var(--color-text-muted)]">{hint}</span>
@@ -177,7 +177,7 @@ export function Checkbox({
     <label className="flex cursor-pointer items-start gap-2 text-sm">
       <input
         type="checkbox"
-        className="mt-1"
+        className="mt-0.5 shrink-0"
         checked={checked}
         disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}

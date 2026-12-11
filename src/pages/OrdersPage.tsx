@@ -78,7 +78,7 @@ export function OrdersPage() {
       .reduce((sum, [, count]) => sum + count, 0);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader title="Orders" description="Confirm, ship and track every order.">
         <ExportButton path="/orders/export" query={params.filterQuery} filename="orders" />
         {canWrite ? (

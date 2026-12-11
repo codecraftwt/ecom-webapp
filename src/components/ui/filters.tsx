@@ -7,7 +7,7 @@ import { toast } from '../../stores/feedbackStore';
 import { Button, type Option } from './controls';
 
 const FILTER_CONTROL =
-  'rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm';
+  'h-8 rounded-[var(--radius-sm)] border border-[var(--color-line)] bg-[var(--color-surface)] px-2.5 text-sm shadow-[var(--shadow-xs)] transition-colors hover:border-[var(--color-border)]';
 
 export type Filter =
   | { type: 'select'; key: string; label: string; options: Option[] }
@@ -140,13 +140,13 @@ export function FilterBar({
   return (
     <div className="flex flex-wrap items-center gap-2">
       {search ? (
-        <div className="relative min-w-60 flex-1">
-          <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-[var(--color-text-muted)]" />
+        <div className="relative min-w-72 flex-1">
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 h-3.5 w-3.5 text-[var(--color-text-muted)]" />
           <DebouncedInput
             value={params.get('q')}
             onChange={(q) => params.set({ q })}
             placeholder={search}
-            className={`${FILTER_CONTROL} w-full pl-9`}
+            className={`${FILTER_CONTROL} w-full pl-8`}
           />
         </div>
       ) : null}
