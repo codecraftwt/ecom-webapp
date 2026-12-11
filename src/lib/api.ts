@@ -1,3 +1,5 @@
+import type { AuthUser } from '../types/platform';
+
 const API_ORIGIN = import.meta.env.VITE_API_ORIGIN || 'http://localhost:5000';
 export const API_BASE_URL = `${API_ORIGIN}/api/v1`;
 
@@ -32,31 +34,48 @@ export function configureApiAuth(handlers: {
   onAuthFailure = handlers.onAuthFailure;
 }
 
-async function tryRefresh(): Promise<string | null> {
-  try {
-    const res = await fetch(`${API_BASE_URL}/auth/refresh`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({}),
-    });
-    if (!res.ok) return null;
-    const json = await res.json();
-    const newAccessToken = json?.data?.accessToken as string | undefined;
-    if (newAccessToken) {
-      onTokensRefreshed(newAccessToken);
-      return newAccessToken;
-    }
-    return null;
-  } catch {
-    return null;
-  }
+export interface Session {
+  accessToken: string;
+  user: AuthUser;
 }
 
-export async function apiFetch<T>(
+async function requestSession(): Promise<Session | null> {
+  // A dropped connection rejects here. Only an answer from the server may end the session.
+  const res = await fetch(`${API_BASE_URL}/auth/refresh`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({}),
+  });
+  if (res.status >= 500 || res.status === 429) {
+    throw new ApiClientError(res.status, 'The server is having trouble. Try again in a moment.');
+  }
+  const json = res.ok ? await res.json() : null;
+  return json?.data?.accessToken ? (json.data as Session) : null;
+}
+
+let refreshInFlight: Promise<Session | null> | null = null;
+
+/**
+ * Refresh tokens are single-use, so requests that expire together must share one refresh;
+ * a second attempt with the spent token would sign the user out everywhere.
+ */
+export function refreshSession(): Promise<Session | null> {
+  refreshInFlight ??= requestSession()
+    .then((session) => {
+      if (session) onTokensRefreshed(session.accessToken);
+      return session;
+    })
+    .finally(() => {
+      refreshInFlight = null;
+    });
+  return refreshInFlight;
+}
+
+async function send(
   path: string,
   options: RequestInit & { skipAuthRefresh?: boolean } = {},
-): Promise<T> {
+): Promise<Response> {
   const { skipAuthRefresh, headers: customHeaders, ...rest } = options;
   const token = getAccessToken();
 
@@ -68,34 +87,77 @@ export async function apiFetch<T>(
     headers.set('Authorization', `Bearer ${token}`);
   }
 
-  let res = await fetch(`${API_BASE_URL}${path}`, {
-    ...rest,
-    headers,
-    credentials: 'include',
-  });
+  const request = () =>
+    fetch(`${API_BASE_URL}${path}`, { ...rest, headers, credentials: 'include' });
+  let res = await request();
 
   if (res.status === 401 && !skipAuthRefresh) {
-    const refreshed = await tryRefresh();
-    if (refreshed) {
-      headers.set('Authorization', `Bearer ${refreshed}`);
-      res = await fetch(`${API_BASE_URL}${path}`, {
-        ...rest,
-        headers,
-        credentials: 'include',
-      });
+    const session = await refreshSession();
+    if (session) {
+      headers.set('Authorization', `Bearer ${session.accessToken}`);
+      res = await request();
     } else {
       onAuthFailure();
     }
   }
 
-  const json = await res.json().catch(() => null);
   if (!res.ok) {
+    const json = await res.json().catch(() => null);
     throw new ApiClientError(
       res.status,
       json?.error?.message || res.statusText || 'Request failed',
       json?.error?.code || 'ERROR',
     );
   }
+  return res;
+}
 
-  return json as T;
+export async function apiFetch<T>(
+  path: string,
+  options: RequestInit & { skipAuthRefresh?: boolean } = {},
+): Promise<T> {
+  const res = await send(path, options);
+  return (await res.json().catch(() => null)) as T;
+}
+
+/** The `data` part of a read. */
+export async function apiGet<T>(path: string): Promise<T> {
+  return (await apiFetch<{ data: T }>(path)).data;
+}
+
+/** The `data` part of a write. */
+export async function apiSend<T = unknown>(
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  path: string,
+  body?: unknown,
+): Promise<T> {
+  const res = await apiFetch<{ data: T }>(path, {
+    method,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return res.data;
+}
+
+export async function uploadImage(file: File): Promise<string> {
+  const body = new FormData();
+  body.append('file', file);
+  const res = await apiFetch<{ data: { url: string } }>('/media/upload', { method: 'POST', body });
+  return res.data.url;
+}
+
+/** Downloads need the Authorization header, so a plain link can't be used. */
+export async function downloadFile(path: string, filename: string): Promise<void> {
+  const res = await send(path);
+  const url = URL.createObjectURL(await res.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+export function errorMessage(err: unknown): string {
+  return err instanceof ApiClientError
+    ? err.message
+    : "Can't reach the server. Check the connection and try again.";
 }

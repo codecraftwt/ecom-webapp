@@ -1,228 +1,387 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Shield, UserPlus } from 'lucide-react';
-import { type FormEvent, useState } from 'react';
-import { ApiClientError, apiFetch } from '../lib/api';
+import { LogOut, Pencil, Plus, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import {
+  Badge,
+  Button,
+  Checkbox,
+  DataTable,
+  Field,
+  IconButton,
+  Input,
+  Modal,
+  PageHeader,
+  Select,
+  Tabs,
+} from '../components/ui';
+import { confirmDelete, useAction, useResource } from '../hooks/useData';
+import { useListParams } from '../hooks/useListParams';
+import { apiSend } from '../lib/api';
+import { formatDateTime, plural } from '../lib/format';
+import { PERMISSION_GROUPS } from '../lib/permissions';
 import { useAuthStore } from '../stores/authStore';
+import { confirmAction } from '../stores/feedbackStore';
+import type { Role, StaffUser } from '../types/platform';
 
-interface StaffUser {
-  _id: string;
-  name: string;
-  email: string;
-  isActive: boolean;
-  role: { _id: string; name: string; slug: string; permissions: string[] };
-}
-
-interface RoleItem {
-  _id: string;
-  name: string;
-  slug: string;
-  description?: string;
-  permissions: string[];
-  isSystem: boolean;
-}
+const KEYS = ['staff', 'roles'];
 
 export function StaffRolesPage() {
-  const queryClient = useQueryClient();
-  const canWriteUsers = useAuthStore((s) => s.hasPermission('users:write'));
+  const { hasPermission } = useAuthStore();
+  const params = useListParams();
+  const tabs = [
+    ...(hasPermission('users:read') ? [{ value: 'staff', label: 'Staff' }] : []),
+    ...(hasPermission('roles:read') ? [{ value: 'roles', label: 'Roles' }] : []),
+  ];
+  const tab = tabs.find((t) => t.value === params.get('tab'))?.value ?? tabs[0].value;
+  const [creating, setCreating] = useState(false);
+  const canCreate =
+    tab === 'staff'
+      ? hasPermission('users:write') && hasPermission('roles:read')
+      : hasPermission('roles:write');
 
-  const [modalOpen, setModalOpen] = useState(false);
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [roleId, setRoleId] = useState('');
-  const [formError, setFormError] = useState('');
+  return (
+    <div className="space-y-5">
+      <PageHeader title="Staff & roles" description="Who can sign in here and what they can do.">
+        {canCreate ? (
+          <Button variant="primary" icon={Plus} onClick={() => setCreating(true)}>
+            {tab === 'staff' ? 'Add staff member' : 'New role'}
+          </Button>
+        ) : null}
+      </PageHeader>
+      <Tabs value={tab} onChange={(value) => params.set({ tab: value })} options={tabs} />
+      {tab === 'staff' ? <StaffTable /> : <RolesTable />}
+      {creating && tab === 'staff' ? <StaffModal onClose={() => setCreating(false)} /> : null}
+      {creating && tab === 'roles' ? <RoleModal onClose={() => setCreating(false)} /> : null}
+    </div>
+  );
+}
 
-  const { data: users = [] } = useQuery({
-    queryKey: ['staff-users'],
-    queryFn: async () => {
-      const res = await apiFetch<{ success: boolean; data: StaffUser[] }>('/users');
-      return res.data;
-    },
+function StaffTable() {
+  const { user: me, hasPermission } = useAuthStore();
+  const canWrite = hasPermission('users:write');
+  const { data, error, isFetching, refetch } = useResource<StaffUser[]>(['staff'], '/users');
+  const [editing, setEditing] = useState<StaffUser | null>(null);
+
+  const signOut = useAction({
+    run: (u: StaffUser) => apiSend('POST', `/users/${u._id}/sign-out`),
+    success: (_, u) => `${u.name} was signed out`,
+    refresh: KEYS,
+  });
+  const remove = useAction({
+    run: (id: string) => apiSend('DELETE', `/users/${id}`),
+    success: 'Staff member deleted',
+    refresh: KEYS,
   });
 
-  const { data: roles = [] } = useQuery({
-    queryKey: ['roles'],
-    queryFn: async () => {
-      const res = await apiFetch<{ success: boolean; data: RoleItem[] }>('/roles');
-      return res.data;
-    },
-  });
+  async function confirmSignOut(u: StaffUser) {
+    const ok = await confirmAction({
+      title: `Sign ${u.name} out?`,
+      message: 'They have to sign in again on every device.',
+      confirmLabel: 'Sign out',
+    });
+    if (ok) signOut.mutate(u);
+  }
 
-  const createUserMutation = useMutation({
-    mutationFn: () =>
-      apiFetch('/users', {
-        method: 'POST',
-        body: JSON.stringify({ name, email, password, roleId }),
-      }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['staff-users'] });
-      setModalOpen(false);
-    },
-    onError: (err) => {
-      setFormError(err instanceof ApiClientError ? err.message : 'Failed to create staff user');
-    },
-  });
-
-  function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    setFormError('');
-    createUserMutation.mutate();
+  async function confirmRemove(u: StaffUser) {
+    const ok = await confirmDelete(
+      u.name,
+      "Their name disappears from history entries. Deactivating keeps it. This can't be undone.",
+    );
+    if (ok) remove.mutate(u._id);
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold">Staff & Roles (RBAC)</h1>
-          <p className="text-sm text-[var(--color-text-muted)]">
-            Manage admin team members and role-based permissions.
-          </p>
-        </div>
-
-        {canWriteUsers && (
-          <button
-            type="button"
-            onClick={() => {
-              setName('');
-              setEmail('');
-              setPassword('');
-              setRoleId(roles[0]?._id || '');
-              setFormError('');
-              setModalOpen(true);
-            }}
-            className="inline-flex items-center gap-2 rounded-[var(--radius-sm)] bg-[var(--color-primary)] px-4 py-2 text-sm font-semibold text-[var(--color-primary-foreground)]"
-          >
-            <UserPlus className="h-4 w-4" />
-            <span>Add Staff Member</span>
-          </button>
-        )}
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
-          <h2 className="mb-3 text-base font-semibold">Admin Users</h2>
-          <div className="space-y-2 text-sm">
-            {users.map((u) => (
-              <div
-                key={u._id}
-                className="flex items-center justify-between rounded-[var(--radius-sm)] bg-[var(--color-background)] px-3 py-2.5"
-              >
-                <div>
-                  <div className="font-medium">{u.name}</div>
-                  <div className="text-xs text-[var(--color-text-muted)]">{u.email}</div>
-                </div>
-                <span className="rounded-full bg-[var(--color-primary)]/15 px-2.5 py-0.5 text-xs font-medium text-[var(--color-primary)]">
-                  {u.role?.name}
+    <>
+      <DataTable
+        rows={data}
+        rowId={(u) => u._id}
+        loading={isFetching}
+        error={error}
+        onRetry={() => void refetch()}
+        empty="No staff yet."
+        columns={[
+          {
+            key: 'name',
+            label: 'Name',
+            render: (u) => (
+              <>
+                <span className="font-medium">
+                  {u.name} {u._id === me?.id ? '(you)' : ''}
                 </span>
+                <div className="text-xs text-[var(--color-text-muted)]">{u.email}</div>
+              </>
+            ),
+          },
+          { key: 'role', label: 'Role', render: (u) => u.role.name },
+          {
+            key: 'status',
+            label: 'Status',
+            render: (u) =>
+              u.isActive ? <Badge tone="success">Active</Badge> : <Badge>Deactivated</Badge>,
+          },
+          { key: 'login', label: 'Last signed in', render: (u) => formatDateTime(u.lastLoginAt) },
+          canWrite && {
+            key: 'actions',
+            label: '',
+            right: true,
+            render: (u) => (
+              <div className="flex justify-end">
+                <IconButton icon={Pencil} label={`Edit ${u.name}`} onClick={() => setEditing(u)} />
+                {u._id !== me?.id ? (
+                  <>
+                    <IconButton
+                      icon={LogOut}
+                      label={`Sign ${u.name} out everywhere`}
+                      onClick={() => void confirmSignOut(u)}
+                    />
+                    <IconButton
+                      icon={Trash2}
+                      label={`Delete ${u.name}`}
+                      danger
+                      onClick={() => void confirmRemove(u)}
+                    />
+                  </>
+                ) : null}
               </div>
-            ))}
-          </div>
-        </div>
+            ),
+          },
+        ]}
+      />
+      {editing ? <StaffModal user={editing} onClose={() => setEditing(null)} /> : null}
+    </>
+  );
+}
 
-        <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
-          <h2 className="mb-3 text-base font-semibold">Roles & Permissions</h2>
-          <div className="space-y-2 text-sm">
-            {roles.map((r) => (
-              <div
-                key={r._id}
-                className="rounded-[var(--radius-sm)] bg-[var(--color-background)] px-3 py-2.5"
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 font-medium">
-                    <Shield className="h-4 w-4 text-[var(--color-accent)]" />
-                    <span>{r.name}</span>
-                  </div>
-                  <span className="text-xs text-[var(--color-text-muted)]">
-                    {r.permissions.includes('*') ? 'All permissions' : `${r.permissions.length} perms`}
-                  </span>
-                </div>
-                {r.description && (
-                  <p className="mt-1 text-xs text-[var(--color-text-muted)]">{r.description}</p>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
+function StaffModal({ user, onClose }: { user?: StaffUser; onClose: () => void }) {
+  const { user: me, hasPermission } = useAuthStore();
+  const isSelf = user !== undefined && user._id === me?.id;
+  const [name, setName] = useState(user?.name ?? '');
+  const [email, setEmail] = useState(user?.email ?? '');
+  const [password, setPassword] = useState('');
+  const [roleId, setRoleId] = useState(user?.role._id ?? '');
+  const [isActive, setIsActive] = useState(user?.isActive ?? true);
+  const { data: roles } = useResource<Role[]>(['roles'], '/roles', hasPermission('roles:read'));
+  // Nobody can hand out more access than they have.
+  const options = (roles ?? (user ? [user.role] : []))
+    .filter((r) => r.slug !== 'customer')
+    .filter((r) => r._id === user?.role._id || r.permissions.every(hasPermission))
+    .map((r) => ({ value: r._id, label: r.name }));
 
-      {modalOpen && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 p-4">
-          <form
-            onSubmit={handleSubmit}
-            className="w-full max-w-md space-y-4 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-6"
+  const save = useAction({
+    run: () =>
+      apiSend(user ? 'PATCH' : 'POST', user ? `/users/${user._id}` : '/users', {
+        name: name.trim(),
+        email: email.trim(),
+        ...(isSelf ? {} : { roleId, isActive, password: password || undefined }),
+      }),
+    success: user ? 'Staff member saved' : 'Staff member added',
+    refresh: KEYS,
+    onDone: onClose,
+  });
+
+  return (
+    <Modal
+      title={user ? `Edit ${user.name}` : 'Add staff member'}
+      onClose={onClose}
+      onSubmit={() => save.mutate()}
+      submitting={save.isPending}
+    >
+      <Field label="Name">
+        <Input
+          required
+          minLength={2}
+          maxLength={100}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+      </Field>
+      <Field label="Email">
+        <Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+      </Field>
+      {isSelf ? (
+        <p className="text-sm text-[var(--color-text-muted)]">
+          Change your password under My account. Someone else has to change your role.
+        </p>
+      ) : (
+        <>
+          <Field label="Role">
+            <Select
+              required
+              value={roleId}
+              onChange={(e) => setRoleId(e.target.value)}
+              options={[{ value: '', label: 'Choose a role' }, ...options]}
+            />
+          </Field>
+          <Field
+            label={user ? 'New password (optional)' : 'Password'}
+            hint={
+              user
+                ? 'Leave empty to keep the current one. A new one signs them out.'
+                : 'At least 8 characters. Pass it on to them yourself.'
+            }
           >
-            <h2 className="text-lg font-bold">New Staff Member</h2>
-            {formError && (
-              <div className="rounded-[var(--radius-sm)] border border-[var(--color-error)]/30 bg-[var(--color-error)]/10 px-3 py-2 text-xs text-[var(--color-error)]">
-                {formError}
-              </div>
-            )}
-            <div>
-              <label className="mb-1 block text-sm font-medium">Name</label>
-              <input
-                type="text"
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-background)] px-3 py-2 text-sm"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-sm font-medium">Email</label>
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-background)] px-3 py-2 text-sm"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-sm font-medium">Temporary Password</label>
-              <input
-                type="password"
-                required
-                minLength={8}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-background)] px-3 py-2 text-sm"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-sm font-medium">Role</label>
-              <select
-                required
-                value={roleId}
-                onChange={(e) => setRoleId(e.target.value)}
-                className="w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-background)] px-3 py-2 text-sm"
-              >
-                {roles.map((r) => (
-                  <option key={r._id} value={r._id}>
-                    {r.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                className="rounded-[var(--radius-sm)] border border-[var(--color-border)] px-4 py-2 text-sm"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={createUserMutation.isPending}
-                className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] bg-[var(--color-primary)] px-4 py-2 text-sm font-semibold text-[var(--color-primary-foreground)]"
-              >
-                <Plus className="h-4 w-4" />
-                <span>Create</span>
-              </button>
-            </div>
-          </form>
-        </div>
+            <Input
+              required={!user}
+              minLength={8}
+              maxLength={100}
+              autoComplete="off"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </Field>
+          <Checkbox label="Can sign in" checked={isActive} onChange={setIsActive} />
+        </>
       )}
-    </div>
+    </Modal>
+  );
+}
+
+function RolesTable() {
+  const { hasPermission } = useAuthStore();
+  const canWrite = hasPermission('roles:write');
+  const { data, error, isFetching, refetch } = useResource<Role[]>(['roles'], '/roles');
+  const [editing, setEditing] = useState<Role | null>(null);
+  const remove = useAction({
+    run: (id: string) => apiSend('DELETE', `/roles/${id}`),
+    success: 'Role deleted',
+    refresh: KEYS,
+  });
+  // Customer and Super Admin are fixed, and nobody can edit access above their own.
+  const canEdit = (r: Role) =>
+    r.slug !== 'customer' && !r.permissions.includes('*') && r.permissions.every(hasPermission);
+
+  return (
+    <>
+      <DataTable
+        rows={data}
+        rowId={(r) => r._id}
+        loading={isFetching}
+        error={error}
+        onRetry={() => void refetch()}
+        empty="No roles yet."
+        columns={[
+          {
+            key: 'name',
+            label: 'Role',
+            render: (r) => (
+              <>
+                <span className="font-medium">{r.name}</span>
+                <div className="text-xs text-[var(--color-text-muted)]">{r.description}</div>
+              </>
+            ),
+          },
+          {
+            key: 'access',
+            label: 'Access',
+            render: (r) => {
+              if (r.slug === 'customer') return 'Shopping app only';
+              if (r.permissions.includes('*')) return 'Everything';
+              return plural(r.permissions.length, 'permission');
+            },
+          },
+          { key: 'people', label: 'People', right: true, render: (r) => r.userCount },
+          canWrite && {
+            key: 'actions',
+            label: '',
+            right: true,
+            render: (r) =>
+              canEdit(r) ? (
+                <div className="flex justify-end">
+                  <IconButton icon={Pencil} label={`Edit ${r.name}`} onClick={() => setEditing(r)} />
+                  {r.isSystem ? null : (
+                    <IconButton
+                      icon={Trash2}
+                      label={r.userCount ? 'People still have this role' : `Delete ${r.name}`}
+                      danger
+                      disabled={r.userCount > 0}
+                      onClick={async () => {
+                        if (await confirmDelete(`the role ${r.name}`)) remove.mutate(r._id);
+                      }}
+                    />
+                  )}
+                </div>
+              ) : null,
+          },
+        ]}
+      />
+      {editing ? <RoleModal role={editing} onClose={() => setEditing(null)} /> : null}
+    </>
+  );
+}
+
+function RoleModal({ role, onClose }: { role?: Role; onClose: () => void }) {
+  const { hasPermission } = useAuthStore();
+  const [name, setName] = useState(role?.name ?? '');
+  const [description, setDescription] = useState(role?.description ?? '');
+  const [permissions, setPermissions] = useState<string[]>(role?.permissions ?? []);
+
+  const save = useAction({
+    run: () =>
+      apiSend(role ? 'PATCH' : 'POST', role ? `/roles/${role._id}` : '/roles', {
+        name: name.trim(),
+        description,
+        permissions,
+      }),
+    success: 'Role saved',
+    refresh: KEYS,
+    onDone: onClose,
+  });
+
+  /** Changing a section needs "See", so the two are kept consistent. */
+  function toggle(value: string, on: boolean) {
+    const read = `${value.split(':')[0]}:read`;
+    const siblings = PERMISSION_GROUPS.find((g) => g.items.some((i) => i.value === value))!.items;
+    const hasRead = siblings.some((i) => i.value === read) && hasPermission(read);
+    if (on) {
+      setPermissions([...new Set([...permissions, value, ...(hasRead ? [read] : [])])]);
+    } else {
+      const removed = value === read ? siblings.map((i) => i.value) : [value];
+      setPermissions(permissions.filter((p) => !removed.includes(p)));
+    }
+  }
+
+  return (
+    <Modal
+      title={role ? `Edit ${role.name}` : 'New role'}
+      wide
+      onClose={onClose}
+      onSubmit={() => save.mutate()}
+      submitting={save.isPending}
+      submitDisabled={permissions.length === 0}
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Name">
+          <Input
+            required
+            minLength={2}
+            maxLength={50}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </Field>
+        <Field label="Description (optional)">
+          <Input
+            maxLength={200}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+          />
+        </Field>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {PERMISSION_GROUPS.map((group) => (
+          <fieldset key={group.title} className="space-y-1.5">
+            <legend className="mb-1 text-sm font-semibold">{group.title}</legend>
+            {group.items.map((p) => (
+              <Checkbox
+                key={p.value}
+                label={p.label}
+                checked={permissions.includes(p.value)}
+                disabled={!hasPermission(p.value)}
+                onChange={(on) => toggle(p.value, on)}
+              />
+            ))}
+          </fieldset>
+        ))}
+      </div>
+    </Modal>
   );
 }

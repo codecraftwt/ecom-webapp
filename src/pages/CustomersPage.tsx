@@ -1,318 +1,268 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Pencil, Plus, Search, Users } from 'lucide-react';
-import { type FormEvent, useState } from 'react';
-import { ApiClientError, apiFetch } from '../lib/api';
+import { Plus } from 'lucide-react';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { CustomerModal } from '../components/CustomerModal';
+import { MessageModal } from '../components/MessageModal';
+import {
+  Badge,
+  BulkBar,
+  Button,
+  DataTable,
+  ExportButton,
+  Field,
+  FilterBar,
+  Input,
+  Modal,
+  PageHeader,
+  Select,
+} from '../components/ui';
+import {
+  confirmDelete,
+  reportBulk,
+  useAction,
+  useList,
+  useResource,
+  useSelection,
+} from '../hooks/useData';
+import { useListParams } from '../hooks/useListParams';
+import { apiSend } from '../lib/api';
+import { formatDate, formatMoney, plural } from '../lib/format';
 import { useAuthStore } from '../stores/authStore';
-import { useThemeStore } from '../stores/themeStore';
-import type { Customer } from '../types/platform';
+import { confirmAction } from '../stores/feedbackStore';
+import type { BulkResult, Customer } from '../types/platform';
 
 export function CustomersPage() {
-  const queryClient = useQueryClient();
-  const canWrite = useAuthStore((s) => s.hasPermission('customers:write'));
-  const currency = useThemeStore((s) => s.store?.currencySymbol || '₹');
+  const { hasPermission } = useAuthStore();
+  const canWrite = hasPermission('customers:write');
+  const canSend = hasPermission('notifications:send');
+  const params = useListParams();
+  const { data, error, isFetching, refetch } = useList<Customer>(
+    'customers',
+    '/customers',
+    params.query,
+  );
+  const { data: tags = [] } = useResource<string[]>(['customers', 'tags'], '/customers/tags');
+  const selection = useSelection(params.query);
+  const [dialog, setDialog] = useState<'new' | 'tag' | 'message' | null>(null);
+  const [tagAction, setTagAction] = useState('addTag');
+  const [tag, setTag] = useState('');
 
-  const [search, setSearch] = useState('');
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editing, setEditing] = useState<Customer | null>(null);
-
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
-  const [tagsText, setTagsText] = useState('');
-  const [notes, setNotes] = useState('');
-  const [isActive, setIsActive] = useState(true);
-  const [formError, setFormError] = useState('');
-
-  const { data: customers = [], isLoading } = useQuery({
-    queryKey: ['customers', search],
-    queryFn: async () => {
-      const params = new URLSearchParams();
-      if (search.trim()) params.set('q', search.trim());
-      const res = await apiFetch<{ success: boolean; data: { items: Customer[] } }>(
-        `/customers?${params.toString()}`,
-      );
-      return res.data.items;
+  const bulk = useAction({
+    run: (body: Record<string, unknown>) =>
+      apiSend<BulkResult>('POST', '/customers/bulk', { ids: selection.ids, ...body }),
+    success: (result) => reportBulk(result, 'customer'),
+    refresh: ['customers', 'dashboard'],
+    onDone: () => {
+      setDialog(null);
+      selection.clear();
     },
   });
-
-  const saveMutation = useMutation({
-    mutationFn: async () => {
-      const payload = {
-        name,
-        email,
-        phone: phone || undefined,
-        tags: tagsText
-          .split(',')
-          .map((t) => t.trim())
-          .filter(Boolean),
-        notes: notes || undefined,
-        isActive,
-      };
-      if (editing) {
-        return apiFetch(`/customers/${editing._id}`, {
-          method: 'PATCH',
-          body: JSON.stringify(payload),
-        });
-      }
-      return apiFetch('/customers', {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      });
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['customers'] });
-      setModalOpen(false);
-    },
-    onError: (err) => {
-      setFormError(err instanceof ApiClientError ? err.message : 'Failed to save customer');
-    },
-  });
-
-  function openCreate() {
-    setEditing(null);
-    setName('');
-    setEmail('');
-    setPhone('');
-    setTagsText('');
-    setNotes('');
-    setIsActive(true);
-    setFormError('');
-    setModalOpen(true);
-  }
-
-  function openEdit(c: Customer) {
-    setEditing(c);
-    setName(c.name);
-    setEmail(c.email);
-    setPhone(c.phone || '');
-    setTagsText(c.tags.join(', '));
-    setNotes(c.notes || '');
-    setIsActive(c.isActive);
-    setFormError('');
-    setModalOpen(true);
-  }
-
-  function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    setFormError('');
-    saveMutation.mutate();
-  }
+  const count = plural(selection.ids.length, 'customer');
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold">Customers</h1>
-          <p className="text-sm text-[var(--color-text-muted)]">
-            View customer profiles, order counts, lifetime value, and tags.
-          </p>
-        </div>
+      <PageHeader title="Customers" description="Everyone who has signed up or ordered.">
+        <ExportButton path="/customers/export" query={params.filterQuery} filename="customers" />
+        {canWrite ? (
+          <Button variant="primary" icon={Plus} onClick={() => setDialog('new')}>
+            New customer
+          </Button>
+        ) : null}
+      </PageHeader>
 
-        {canWrite && (
-          <button
-            type="button"
-            onClick={openCreate}
-            className="inline-flex items-center gap-2 rounded-[var(--radius-sm)] bg-[var(--color-primary)] px-4 py-2 text-sm font-semibold text-[var(--color-primary-foreground)]"
-          >
-            <Plus className="h-4 w-4" />
-            <span>Add Customer</span>
-          </button>
-        )}
-      </div>
+      <FilterBar
+        params={params}
+        search="Name, email or phone"
+        filters={[
+          {
+            type: 'select',
+            key: 'orders',
+            label: 'Any number of orders',
+            options: [
+              { value: 'none', label: 'No orders yet' },
+              { value: 'one', label: 'Ordered once' },
+              { value: 'repeat', label: 'Ordered twice or more' },
+            ],
+          },
+          {
+            type: 'select',
+            key: 'isActive',
+            label: 'Active and blocked',
+            options: [
+              { value: 'true', label: 'Active' },
+              { value: 'false', label: 'Blocked' },
+            ],
+          },
+          {
+            type: 'select',
+            key: 'tag',
+            label: 'Any tag',
+            options: tags.map((t) => ({ value: t, label: t })),
+          },
+          { type: 'range', minKey: 'minSpent', maxKey: 'maxSpent', label: 'spent' },
+          { type: 'dates' },
+        ]}
+      />
 
-      <div className="relative max-w-md">
-        <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-[var(--color-text-muted)]" />
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search name, email, phone, or tag..."
-          className="w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface)] py-2 pr-3 pl-9 text-sm"
-        />
-      </div>
+      {canWrite || canSend ? (
+        <BulkBar count={selection.ids.length} onClear={selection.clear}>
+          {canSend ? (
+            <Button small onClick={() => setDialog('message')}>
+              Send message
+            </Button>
+          ) : null}
+          {canWrite ? (
+            <>
+              <Button small onClick={() => setDialog('tag')}>
+                Tags
+              </Button>
+              <Button small onClick={() => bulk.mutate({ action: 'activate' })}>
+                Unblock
+              </Button>
+              <Button
+                small
+                onClick={async () => {
+                  const ok = await confirmAction({
+                    title: `Block ${count}?`,
+                    message: "They are signed out and can't sign in or order until you unblock them.",
+                    confirmLabel: 'Block',
+                    danger: true,
+                  });
+                  if (ok) bulk.mutate({ action: 'block' });
+                }}
+              >
+                Block
+              </Button>
+              <Button
+                small
+                variant="danger"
+                onClick={async () => {
+                  const ok = await confirmDelete(
+                    count,
+                    "Customers who have ordered are skipped. This can't be undone.",
+                  );
+                  if (ok) bulk.mutate({ action: 'delete' });
+                }}
+              >
+                Delete
+              </Button>
+            </>
+          ) : null}
+        </BulkBar>
+      ) : null}
 
-      <div className="overflow-x-auto rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]">
-        <table className="w-full text-left text-sm">
-          <thead className="border-b border-[var(--color-border)] bg-[var(--color-background)] text-xs uppercase text-[var(--color-text-muted)]">
-            <tr>
-              <th className="px-4 py-3">Customer</th>
-              <th className="px-4 py-3">Tags</th>
-              <th className="px-4 py-3">Orders</th>
-              <th className="px-4 py-3">Total Spent</th>
-              <th className="px-4 py-3">Status</th>
-              {canWrite && <th className="px-4 py-3 text-right">Actions</th>}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[var(--color-border)]">
-            {isLoading ? (
-              <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-[var(--color-text-muted)]">
-                  Loading customers...
-                </td>
-              </tr>
-            ) : customers.length === 0 ? (
-              <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-[var(--color-text-muted)]">
-                  No customers found.
-                </td>
-              </tr>
-            ) : (
-              customers.map((c) => (
-                <tr key={c._id} className="hover:bg-[var(--color-background)]/50">
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-2.5">
-                      <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--color-primary)]/15 text-[var(--color-primary)]">
-                        <Users className="h-4 w-4" />
-                      </div>
-                      <div>
-                        <div className="font-medium">{c.name}</div>
-                        <div className="text-xs text-[var(--color-text-muted)]">
-                          {c.email} {c.phone ? `· ${c.phone}` : ''}
-                        </div>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex flex-wrap gap-1">
-                      {c.tags.map((t) => (
-                        <span
-                          key={t}
-                          className="rounded-full bg-[var(--color-background)] px-2 py-0.5 text-xs"
-                        >
-                          {t}
-                        </span>
-                      ))}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3">{c.stats.ordersCount}</td>
-                  <td className="px-4 py-3 font-medium">
-                    {currency}
-                    {c.stats.totalSpent.toFixed(2)}
-                  </td>
-                  <td className="px-4 py-3">
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                        c.isActive
-                          ? 'bg-[var(--color-success)]/15 text-[var(--color-success)]'
-                          : 'bg-[var(--color-error)]/15 text-[var(--color-error)]'
-                      }`}
-                    >
-                      {c.isActive ? 'Active' : 'Blocked'}
-                    </span>
-                  </td>
-                  {canWrite && (
-                    <td className="px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => openEdit(c)}
-                        className="rounded p-1.5 text-[var(--color-text-muted)] hover:bg-[var(--color-background)] hover:text-[var(--color-text)]"
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </button>
-                    </td>
-                  )}
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      {modalOpen && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 p-4">
-          <form
-            onSubmit={handleSubmit}
-            className="w-full max-w-md space-y-4 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-6"
-          >
-            <h2 className="text-lg font-bold">{editing ? 'Edit Customer' : 'New Customer'}</h2>
-
-            {formError && (
-              <div className="rounded-[var(--radius-sm)] border border-[var(--color-error)]/30 bg-[var(--color-error)]/10 px-3 py-2 text-xs text-[var(--color-error)]">
-                {formError}
+      <DataTable
+        rows={data?.items}
+        rowId={(c) => c._id}
+        loading={isFetching}
+        error={error}
+        onRetry={() => void refetch()}
+        empty="No customers match these filters."
+        params={params}
+        pagination={data?.pagination}
+        selection={canWrite || canSend ? selection : undefined}
+        columns={[
+          {
+            key: 'name',
+            label: 'Customer',
+            sort: 'name',
+            render: (c) => (
+              <>
+                <Link
+                  to={`/customers/${c._id}`}
+                  className="font-medium hover:text-[var(--color-primary)]"
+                >
+                  {c.name}
+                </Link>
+                <div className="text-xs text-[var(--color-text-muted)]">{c.email}</div>
+              </>
+            ),
+          },
+          { key: 'phone', label: 'Phone', render: (c) => c.phone || '—' },
+          {
+            key: 'tags',
+            label: 'Tags',
+            render: (c) => (
+              <div className="flex flex-wrap gap-1">
+                {c.tags.map((t) => (
+                  <Badge key={t}>{t}</Badge>
+                ))}
               </div>
-            )}
+            ),
+          },
+          {
+            key: 'status',
+            label: 'Status',
+            render: (c) =>
+              c.isActive ? <Badge tone="success">Active</Badge> : <Badge tone="error">Blocked</Badge>,
+          },
+          { key: 'joined', label: 'Joined', sort: 'createdAt', render: (c) => formatDate(c.createdAt) },
+          {
+            key: 'last',
+            label: 'Last order',
+            sort: 'lastOrderAt',
+            render: (c) => formatDate(c.stats.lastOrderAt),
+          },
+          {
+            key: 'orders',
+            label: 'Orders',
+            sort: 'orders',
+            right: true,
+            render: (c) => c.stats.ordersCount,
+          },
+          {
+            key: 'spent',
+            label: 'Spent',
+            sort: 'spent',
+            right: true,
+            render: (c) => <span className="font-semibold">{formatMoney(c.stats.totalSpent)}</span>,
+          },
+        ]}
+      />
 
-            <div>
-              <label className="mb-1 block text-sm font-medium">Full Name</label>
-              <input
-                type="text"
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-background)] px-3 py-2 text-sm"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-sm font-medium">Email</label>
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-background)] px-3 py-2 text-sm"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-sm font-medium">Phone</label>
-              <input
-                type="text"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                className="w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-background)] px-3 py-2 text-sm"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-sm font-medium">Tags (comma separated)</label>
-              <input
-                type="text"
-                value={tagsText}
-                onChange={(e) => setTagsText(e.target.value)}
-                placeholder="VIP, Wholesale"
-                className="w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-background)] px-3 py-2 text-sm"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-sm font-medium">Internal Notes</label>
-              <textarea
-                rows={2}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                className="w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-background)] px-3 py-2 text-sm"
-              />
-            </div>
-
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={isActive}
-                onChange={(e) => setIsActive(e.target.checked)}
-              />
-              <span>Active Account</span>
-            </label>
-
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                className="rounded-[var(--radius-sm)] border border-[var(--color-border)] px-4 py-2 text-sm"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={saveMutation.isPending}
-                className="rounded-[var(--radius-sm)] bg-[var(--color-primary)] px-4 py-2 text-sm font-semibold text-[var(--color-primary-foreground)]"
-              >
-                {saveMutation.isPending ? 'Saving...' : 'Save'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      {dialog === 'new' ? <CustomerModal onClose={() => setDialog(null)} /> : null}
+      {dialog === 'message' ? (
+        <MessageModal
+          customerIds={selection.ids}
+          audience={count}
+          onClose={() => setDialog(null)}
+          onSent={selection.clear}
+        />
+      ) : null}
+      {dialog === 'tag' ? (
+        <Modal
+          title={`Tag ${count}`}
+          onClose={() => setDialog(null)}
+          onSubmit={() => bulk.mutate({ action: tagAction, tag: tag.trim() })}
+          submitLabel="Apply"
+          submitting={bulk.isPending}
+        >
+          <Field label="Action">
+            <Select
+              value={tagAction}
+              onChange={(e) => setTagAction(e.target.value)}
+              options={[
+                { value: 'addTag', label: 'Add a tag' },
+                { value: 'removeTag', label: 'Remove a tag' },
+              ]}
+            />
+          </Field>
+          <Field label="Tag">
+            <Input
+              required
+              maxLength={40}
+              list="customer-tags"
+              value={tag}
+              onChange={(e) => setTag(e.target.value)}
+            />
+            <datalist id="customer-tags">
+              {tags.map((t) => (
+                <option key={t} value={t} />
+              ))}
+            </datalist>
+          </Field>
+        </Modal>
+      ) : null}
     </div>
   );
 }

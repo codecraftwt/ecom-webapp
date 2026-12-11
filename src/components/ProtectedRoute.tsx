@@ -1,7 +1,7 @@
 import { Navigate, Outlet } from 'react-router-dom';
 import { useAuthStore } from '../stores/authStore';
 
-export function ProtectedRoute({ permission }: { permission?: string }) {
+export function ProtectedRoute({ permissions }: { permissions?: string[] }) {
   const { user, isInitialized, hasPermission } = useAuthStore();
 
   if (!isInitialized) {
@@ -16,12 +16,13 @@ export function ProtectedRoute({ permission }: { permission?: string }) {
     return <Navigate to="/login" replace />;
   }
 
-  if (permission && !hasPermission(permission)) {
+  if (permissions && !permissions.some(hasPermission)) {
     return (
       <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-6 text-center">
-        <h2 className="text-lg font-semibold">Access Denied</h2>
+        <h2 className="text-lg font-semibold">No access</h2>
         <p className="mt-1 text-sm text-[var(--color-text-muted)]">
-          You do not have permission ({permission}) to view this page.
+          Your role doesn't include this page. Ask an administrator for the{' '}
+          {permissions.join(' or ')} permission.
         </p>
       </div>
     );

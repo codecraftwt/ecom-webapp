@@ -1,211 +1,284 @@
-import { useQuery } from '@tanstack/react-query';
 import {
-  AlertTriangle,
-  ArrowUpRight,
-  DollarSign,
-  Palette,
+  Banknote,
+  Package,
+  Plus,
+  ReceiptText,
   ShoppingCart,
   TrendingUp,
-  Users,
+  UserPlus,
 } from 'lucide-react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { RevenueChart } from '../components/RevenueChart';
-import { apiFetch } from '../lib/api';
+import { BarChart } from '../components/BarChart';
+import { OrderBadge, Thumb } from '../components/StatusBadges';
+import { Card, DateRange, LinkButton, LoadState, PageHeader, StatCard } from '../components/ui';
+import { useResource } from '../hooks/useData';
+import { useListParams } from '../hooks/useListParams';
+import { errorMessage } from '../lib/api';
+import { addDays, storeToday } from '../lib/dates';
+import { formatDateTime, formatMoney, formatNumber, humanize, plural } from '../lib/format';
 import { useAuthStore } from '../stores/authStore';
-import { useThemeStore } from '../stores/themeStore';
-import type { AnalyticsOverview } from '../types/platform';
+import type { Dashboard } from '../types/platform';
+
+const ATTENTION: Array<{
+  key: keyof Dashboard['attention'];
+  label: string;
+  to: string;
+  permission: string;
+}> = [
+  { key: 'toConfirm', label: 'orders to confirm', to: '/orders?status=pending', permission: 'orders:read' },
+  {
+    key: 'toShip',
+    label: 'orders to ship',
+    to: '/orders?status=confirmed,processing',
+    permission: 'orders:read',
+  },
+  {
+    key: 'paymentsDue',
+    label: 'payments due',
+    to: '/payments?paymentStatus=pending',
+    permission: 'orders:read',
+  },
+  {
+    key: 'outOfStock',
+    label: 'variants out of stock',
+    to: '/inventory?status=active&stock=out',
+    permission: 'products:read',
+  },
+  {
+    key: 'lowStock',
+    label: 'variants running low',
+    to: '/inventory?status=active&stock=low',
+    permission: 'products:read',
+  },
+  {
+    key: 'pendingReviews',
+    label: 'reviews to approve',
+    to: '/reviews?status=pending',
+    permission: 'reviews:read',
+  },
+  {
+    key: 'expiringCoupons',
+    label: 'coupons ending soon',
+    to: '/coupons?state=live',
+    permission: 'coupons:read',
+  },
+];
+
+function change(current: number, previous: number): string {
+  if (previous === 0) return current === 0 ? 'Same as the period before' : 'None in the period before';
+  const percent = Math.round(((current - previous) / previous) * 100);
+  return percent === 0
+    ? 'Same as the period before'
+    : `${percent > 0 ? '▲' : '▼'} ${Math.abs(percent)}% on the period before`;
+}
+
+function shortDay(date: string): string {
+  return new Date(`${date}T00:00:00Z`).toLocaleDateString(undefined, {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  });
+}
 
 export function DashboardPage() {
   const { user, hasPermission } = useAuthStore();
-  const { store } = useThemeStore();
-  const currency = store?.currencySymbol || '₹';
+  const canSeeNumbers = hasPermission('analytics:read');
+  const params = useListParams();
+  const [metric, setMetric] = useState<'revenue' | 'orders'>('revenue');
+  const { data, error, refetch } = useResource<Dashboard>(
+    ['dashboard', params.query],
+    `/analytics/dashboard${params.query ? `?${params.query}` : ''}`,
+    canSeeNumbers,
+  );
 
-  const { data: analytics } = useQuery({
-    queryKey: ['analytics-overview'],
-    enabled: hasPermission('analytics:read'),
-    queryFn: async () => {
-      const res = await apiFetch<{ success: boolean; data: AnalyticsOverview }>(
-        '/analytics/overview',
-      );
-      return res.data;
-    },
-  });
-
-  const kpis = analytics?.kpis;
-  const totalStatusCount =
-    analytics?.ordersByStatus.reduce((sum, item) => sum + item.count, 0) || 1;
+  const today = storeToday();
+  const from = params.get('from') || addDays(today, -29);
+  const to = params.get('to') || today;
+  const period = `from=${from}&to=${to}`;
+  const attention = ATTENTION.filter((a) => hasPermission(a.permission) && data?.attention[a.key]);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Welcome back, {user?.name}</h1>
-          <p className="mt-0.5 text-sm text-[var(--color-text-muted)]">
-            {store?.name || 'Store'} · Real-time revenue, orders, and inventory insights
+    <div className="space-y-5">
+      <PageHeader title="Dashboard" description={`Signed in as ${user?.name}`}>
+        {hasPermission('orders:write') ? (
+          <LinkButton to="/orders/new" icon={Plus}>
+            New order
+          </LinkButton>
+        ) : null}
+        {hasPermission('products:write') ? (
+          <LinkButton to="/products/new" icon={Package}>
+            New product
+          </LinkButton>
+        ) : null}
+        {canSeeNumbers ? (
+          <DateRange from={from} to={to} onChange={params.set} allowAll={false} />
+        ) : null}
+      </PageHeader>
+
+      {!canSeeNumbers ? (
+        <Card>
+          <p className="text-sm text-[var(--color-text-muted)]">
+            Your role doesn't include sales figures. Use the menu to open the sections you manage.
           </p>
-        </div>
-
-        <div className="flex items-center gap-2.5">
-          {hasPermission('orders:read') && (
-            <Link
-              to="/orders"
-              className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-2 text-xs font-semibold transition-colors hover:bg-[var(--color-background)]"
-            >
-              <span>View Orders</span>
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </Link>
-          )}
-          {hasPermission('theme:write') && (
-            <Link
-              to="/theme-studio"
-              className="inline-flex items-center gap-2 rounded-[var(--radius-sm)] bg-[var(--color-primary)] px-4 py-2 text-xs font-semibold text-[var(--color-primary-foreground)] shadow-xs transition-opacity hover:opacity-95"
-            >
-              <Palette className="h-3.5 w-3.5" />
-              <span>Theme Studio</span>
-            </Link>
-          )}
-        </div>
-      </div>
-
-      {/* KPI Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {[
-          {
-            label: 'Total Revenue',
-            value: `${currency}${(kpis?.totalRevenue ?? 0).toFixed(2)}`,
-            sub: `Avg Order: ${currency}${(kpis?.averageOrderValue ?? 0).toFixed(2)}`,
-            icon: DollarSign,
-            toneClass: 'bg-[var(--color-success)]/12 text-[var(--color-success)]',
-          },
-          {
-            label: 'Total Orders',
-            value: String(kpis?.totalOrders ?? 0),
-            sub: 'Active non-cancelled orders',
-            icon: ShoppingCart,
-            toneClass: 'bg-[var(--color-primary)]/12 text-[var(--color-primary)]',
-          },
-          {
-            label: 'Customers',
-            value: String(kpis?.totalCustomers ?? 0),
-            sub: `${kpis?.totalProducts ?? 0} active catalog products`,
-            icon: Users,
-            toneClass: 'bg-[var(--color-accent)]/12 text-[var(--color-accent)]',
-          },
-          {
-            label: 'Low Stock Alerts',
-            value: String(kpis?.lowStockProducts ?? 0),
-            sub: 'Products below threshold',
-            icon: AlertTriangle,
-            toneClass: 'bg-[var(--color-warning)]/12 text-[var(--color-warning)]',
-          },
-        ].map((card) => {
-          const Icon = card.icon;
-          return (
-            <div
-              key={card.label}
-              className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-xs transition-shadow hover:shadow-sm"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-[var(--color-text-muted)]">
-                  {card.label}
-                </span>
-                <div
-                  className={`flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] ${card.toneClass}`}
-                >
-                  <Icon className="h-4 w-4" />
-                </div>
-              </div>
-              <div className="mt-3 text-2xl font-bold tracking-tight">{card.value}</div>
-              <div className="mt-1 text-xs text-[var(--color-text-muted)]">{card.sub}</div>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Charts + Status Breakdown */}
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2">
-          <RevenueChart data={analytics?.revenueByDay ?? []} currencySymbol={currency} />
-        </div>
-
-        <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-xs">
-          <h2 className="mb-4 text-sm font-semibold">Orders by Status</h2>
-          {analytics?.ordersByStatus.length ? (
-            <div className="space-y-3">
-              {analytics.ordersByStatus.map((row) => {
-                const pct = Math.round((row.count / totalStatusCount) * 100);
-                return (
-                  <div key={row.status} className="space-y-1">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-medium capitalize">{row.status}</span>
-                      <span className="text-[var(--color-text-muted)]">
-                        {row.count} ({pct}%)
-                      </span>
-                    </div>
-                    <div className="h-2 overflow-hidden rounded-full bg-[var(--color-background)]">
-                      <div
-                        style={{ width: `${pct}%` }}
-                        className="h-full rounded-full bg-[var(--color-primary)]"
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="flex h-40 items-center justify-center rounded-[var(--radius-sm)] border border-dashed border-[var(--color-border)] text-xs text-[var(--color-text-muted)]">
-              No orders recorded yet.
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Top Selling Products */}
-      <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-xs">
-        <div className="mb-4 flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--color-accent)]/12 text-[var(--color-accent)]">
-            <TrendingUp className="h-4 w-4" />
-          </div>
-          <div>
-            <h2 className="text-sm font-semibold">Top Selling Products</h2>
-            <p className="text-xs text-[var(--color-text-muted)]">Ranked by total revenue</p>
-          </div>
-        </div>
-
-        {analytics?.topProducts.length ? (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-[var(--color-border)] text-xs uppercase text-[var(--color-text-muted)]">
-                <tr>
-                  <th className="py-2.5 pr-4">Product</th>
-                  <th className="py-2.5 pr-4">SKU</th>
-                  <th className="py-2.5 pr-4">Units Sold</th>
-                  <th className="py-2.5 text-right">Revenue</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--color-border)]">
-                {analytics.topProducts.map((p) => (
-                  <tr key={p.sku} className="hover:bg-[var(--color-background)]/50">
-                    <td className="py-3 pr-4 font-medium">{p.title}</td>
-                    <td className="py-3 pr-4 font-mono text-xs text-[var(--color-text-muted)]">
-                      {p.sku}
-                    </td>
-                    <td className="py-3 pr-4">{p.unitsSold}</td>
-                    <td className="py-3 text-right font-semibold">
-                      {currency}
-                      {p.revenue.toFixed(2)}
-                    </td>
-                  </tr>
+        </Card>
+      ) : !data ? (
+        <LoadState error={error ? errorMessage(error) : null} onRetry={() => void refetch()} />
+      ) : (
+        <>
+          <Card title="Needs attention">
+            {attention.length === 0 ? (
+              <p className="text-sm text-[var(--color-text-muted)]">Nothing is waiting for you.</p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {attention.map((a) => (
+                  <Link
+                    key={a.key}
+                    to={a.to}
+                    className="rounded-[var(--radius-sm)] border border-[var(--color-border)] px-3 py-2 text-sm hover:border-[var(--color-primary)]"
+                  >
+                    <strong>{formatNumber(data.attention[a.key])}</strong> {a.label}
+                  </Link>
                 ))}
-              </tbody>
-            </table>
+              </div>
+            )}
+          </Card>
+
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            <StatCard
+              label="Revenue"
+              icon={Banknote}
+              tone="success"
+              value={formatMoney(data.current.revenue)}
+              sub={change(data.current.revenue, data.previous.revenue)}
+              to={`/reports?type=sales&${period}`}
+            />
+            <StatCard
+              label="Orders"
+              icon={ShoppingCart}
+              value={formatNumber(data.current.orders)}
+              sub={change(data.current.orders, data.previous.orders)}
+              to={hasPermission('orders:read') ? `/orders?${period}` : undefined}
+            />
+            <StatCard
+              label="Average order"
+              icon={ReceiptText}
+              value={formatMoney(data.current.averageOrderValue)}
+              sub={change(data.current.averageOrderValue, data.previous.averageOrderValue)}
+            />
+            <StatCard
+              label="Units sold"
+              icon={TrendingUp}
+              value={formatNumber(data.current.units)}
+              sub={change(data.current.units, data.previous.units)}
+              to={`/reports?type=products&${period}`}
+            />
+            <StatCard
+              label="New customers"
+              icon={UserPlus}
+              value={formatNumber(data.current.newCustomers)}
+              sub={change(data.current.newCustomers, data.previous.newCustomers)}
+              to={hasPermission('customers:read') ? `/customers?${period}` : undefined}
+            />
           </div>
-        ) : (
-          <div className="py-8 text-center text-xs text-[var(--color-text-muted)]">
-            No sales data yet.
+
+          <div className="grid gap-4 lg:grid-cols-3">
+            <div className="lg:col-span-2">
+              <BarChart
+                title={metric === 'revenue' ? 'Revenue per day' : 'Orders per day'}
+                points={data.revenueByDay.map((d) => ({ label: shortDay(d.date), value: d[metric] }))}
+                format={metric === 'revenue' ? formatMoney : formatNumber}
+                action={
+                  <select
+                    aria-label="Measure"
+                    value={metric}
+                    onChange={(e) => setMetric(e.target.value as typeof metric)}
+                    className="rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1.5 text-xs"
+                  >
+                    <option value="revenue">Revenue</option>
+                    <option value="orders">Orders</option>
+                  </select>
+                }
+              />
+            </div>
+            <BarChart
+              title="Orders by status"
+              horizontal
+              points={data.ordersByStatus.map((s) => ({
+                label: humanize(s.status),
+                value: s.count,
+              }))}
+              format={formatNumber}
+            />
           </div>
-        )}
-      </div>
+
+          <div className="grid gap-4 lg:grid-cols-3">
+            <Card
+              title="Recent orders"
+              className="lg:col-span-2"
+              action={
+                hasPermission('orders:read') ? (
+                  <LinkButton small to="/orders">
+                    All orders
+                  </LinkButton>
+                ) : null
+              }
+            >
+              <div className="divide-y divide-[var(--color-border)]">
+                {data.recentOrders.map((o) => (
+                  <Link
+                    key={o._id}
+                    to={`/orders/${o._id}`}
+                    className="flex items-center justify-between gap-3 py-2.5 text-sm hover:text-[var(--color-primary)]"
+                  >
+                    <span className="min-w-0">
+                      <span className="font-semibold">{o.orderNumber}</span>
+                      <span className="block truncate text-xs text-[var(--color-text-muted)]">
+                        {o.customer?.name ?? o.shippingAddress?.name ?? 'Deleted customer'} ·{' '}
+                        {formatDateTime(o.createdAt)}
+                      </span>
+                    </span>
+                    <span className="flex items-center gap-3">
+                      <OrderBadge status={o.status} />
+                      <span className="font-semibold">{formatMoney(o.pricing.grandTotal)}</span>
+                    </span>
+                  </Link>
+                ))}
+                {data.recentOrders.length === 0 ? (
+                  <p className="py-6 text-center text-sm text-[var(--color-text-muted)]">
+                    No orders yet.
+                  </p>
+                ) : null}
+              </div>
+            </Card>
+            <Card title="Best sellers">
+              <div className="space-y-3">
+                {data.topProducts.map((p) => (
+                  <Link
+                    key={p._id}
+                    to={`/products/${p._id}`}
+                    className="flex items-center gap-3 text-sm hover:text-[var(--color-primary)]"
+                  >
+                    <Thumb url={p.imageUrl} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium">{p.title}</span>
+                      <span className="text-xs text-[var(--color-text-muted)]">
+                        {plural(p.unitsSold, 'unit')} sold
+                      </span>
+                    </span>
+                    <span className="font-semibold">{formatMoney(p.revenue)}</span>
+                  </Link>
+                ))}
+                {data.topProducts.length === 0 ? (
+                  <p className="py-6 text-center text-sm text-[var(--color-text-muted)]">
+                    No sales in this period.
+                  </p>
+                ) : null}
+              </div>
+            </Card>
+          </div>
+        </>
+      )}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { Lock, Mail, Store } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { Navigate } from 'react-router-dom';
-import { ApiClientError, resolveMediaUrl } from '../lib/api';
+import { errorMessage, resolveMediaUrl } from '../lib/api';
 import { useAuthStore } from '../stores/authStore';
 import { useThemeStore } from '../stores/themeStore';
 
@@ -9,8 +9,8 @@ export function LoginPage() {
   const { user, login } = useAuthStore();
   const { store, theme, mode } = useThemeStore();
 
-  const [email, setEmail] = useState('admin@ecom.local');
-  const [password, setPassword] = useState('Admin@123456');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -30,7 +30,7 @@ export function LoginPage() {
     try {
       await login(email, password);
     } catch (err) {
-      setError(err instanceof ApiClientError ? err.message : 'Unable to sign in');
+      setError(errorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -76,7 +76,7 @@ export function LoginPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-background)] py-2 pr-3 pl-9 text-sm outline-none focus:border-[var(--color-primary)]"
-                placeholder="admin@ecom.local"
+                autoComplete="username"
               />
             </div>
           </div>
@@ -91,7 +91,7 @@ export function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-background)] py-2 pr-3 pl-9 text-sm outline-none focus:border-[var(--color-primary)]"
-                placeholder="••••••••"
+                autoComplete="current-password"
               />
             </div>
           </div>

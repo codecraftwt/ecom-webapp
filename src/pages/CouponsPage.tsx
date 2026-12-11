@@ -1,298 +1,351 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Tag, Trash2 } from 'lucide-react';
-import { type FormEvent, useState } from 'react';
-import { ApiClientError, apiFetch } from '../lib/api';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  Badge,
+  BulkBar,
+  Button,
+  Checkbox,
+  DataTable,
+  Field,
+  FilterBar,
+  IconButton,
+  Input,
+  Modal,
+  PageHeader,
+  Select,
+  type Tone,
+} from '../components/ui';
+import { confirmDelete, reportBulk, useAction, useResource, useSelection } from '../hooks/useData';
+import { useListParams } from '../hooks/useListParams';
+import { apiSend } from '../lib/api';
+import {
+  formatDateTime,
+  formatMoney,
+  fromLocalInput,
+  optionalNumber,
+  plural,
+  toLocalInput,
+} from '../lib/format';
 import { useAuthStore } from '../stores/authStore';
-import { useThemeStore } from '../stores/themeStore';
-import type { Coupon } from '../types/platform';
+import type { BulkResult, Coupon } from '../types/platform';
+
+const KEYS = ['coupons', 'dashboard'];
+
+function couponState(c: Coupon): { label: string; tone: Tone } {
+  const now = Date.now();
+  if (!c.isActive) return { label: 'Off', tone: 'neutral' };
+  if (c.endsAt && new Date(c.endsAt).getTime() < now) return { label: 'Expired', tone: 'neutral' };
+  if (c.usageLimit && c.usedCount >= c.usageLimit) return { label: 'Used up', tone: 'neutral' };
+  if (c.startsAt && new Date(c.startsAt).getTime() > now) {
+    return { label: 'Scheduled', tone: 'primary' };
+  }
+  return { label: 'Live', tone: 'success' };
+}
+
+function benefit(c: Coupon): string {
+  if (c.type === 'free_shipping') return 'Free delivery';
+  if (c.type === 'fixed') return `${formatMoney(c.value)} off`;
+  return `${c.value}% off${c.maxDiscountAmount ? `, up to ${formatMoney(c.maxDiscountAmount)}` : ''}`;
+}
 
 export function CouponsPage() {
-  const queryClient = useQueryClient();
-  const canWrite = useAuthStore((s) => s.hasPermission('coupons:write'));
-  const currency = useThemeStore((s) => s.store?.currencySymbol || '₹');
+  const { hasPermission } = useAuthStore();
+  const canWrite = hasPermission('coupons:write');
+  const params = useListParams();
+  const { data, error, isFetching, refetch } = useResource<Coupon[]>(
+    ['coupons', params.filterQuery],
+    `/coupons?${params.filterQuery}`,
+  );
+  const selection = useSelection(params.query);
+  const [editing, setEditing] = useState<Coupon | 'new' | null>(null);
 
-  const [modalOpen, setModalOpen] = useState(false);
-  const [code, setCode] = useState('');
-  const [description, setDescription] = useState('');
-  const [type, setType] = useState<'percentage' | 'fixed' | 'free_shipping'>('percentage');
-  const [value, setValue] = useState(10);
-  const [minOrderAmount, setMinOrderAmount] = useState(0);
-  const [usageLimit, setUsageLimit] = useState('');
-  const [formError, setFormError] = useState('');
-
-  const { data: coupons = [], isLoading } = useQuery({
-    queryKey: ['coupons'],
-    queryFn: async () => {
-      const res = await apiFetch<{ success: boolean; data: Coupon[] }>('/coupons');
-      return res.data;
-    },
+  const toggle = useAction({
+    run: (c: Coupon) => apiSend('PATCH', `/coupons/${c._id}`, { isActive: !c.isActive }),
+    success: (_, c) => `${c.code} turned ${c.isActive ? 'off' : 'on'}`,
+    refresh: KEYS,
   });
-
-  const createMutation = useMutation({
-    mutationFn: () =>
-      apiFetch('/coupons', {
-        method: 'POST',
-        body: JSON.stringify({
-          code,
-          description: description || undefined,
-          type,
-          value: Number(value),
-          minOrderAmount: Number(minOrderAmount) || 0,
-          usageLimit: usageLimit ? Number(usageLimit) : undefined,
-        }),
-      }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['coupons'] });
-      setModalOpen(false);
-    },
-    onError: (err) => {
-      setFormError(err instanceof ApiClientError ? err.message : 'Failed to create coupon');
-    },
+  const remove = useAction({
+    run: (id: string) => apiSend('DELETE', `/coupons/${id}`),
+    success: 'Coupon deleted',
+    refresh: KEYS,
   });
-
-  const toggleMutation = useMutation({
-    mutationFn: (c: Coupon) =>
-      apiFetch(`/coupons/${c._id}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ isActive: !c.isActive }),
-      }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['coupons'] });
-    },
+  const bulk = useAction({
+    run: (action: 'activate' | 'deactivate' | 'delete') =>
+      apiSend<BulkResult>('POST', '/coupons/bulk', { ids: selection.ids, action }),
+    success: (result) => reportBulk(result, 'coupon'),
+    refresh: KEYS,
+    onDone: selection.clear,
   });
-
-  const deleteMutation = useMutation({
-    mutationFn: (id: string) => apiFetch(`/coupons/${id}`, { method: 'DELETE' }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['coupons'] });
-    },
-  });
-
-  function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    setFormError('');
-    createMutation.mutate();
-  }
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold">Discounts & Coupons</h1>
-          <p className="text-sm text-[var(--color-text-muted)]">
-            Create promo codes with percentage, fixed amount, or free shipping rules.
-          </p>
-        </div>
-
-        {canWrite && (
-          <button
-            type="button"
-            onClick={() => {
-              setCode('');
-              setDescription('');
-              setType('percentage');
-              setValue(10);
-              setMinOrderAmount(0);
-              setUsageLimit('');
-              setFormError('');
-              setModalOpen(true);
+      <PageHeader title="Coupons" description="Codes customers enter at checkout.">
+        {canWrite ? (
+          <Button variant="primary" icon={Plus} onClick={() => setEditing('new')}>
+            New coupon
+          </Button>
+        ) : null}
+      </PageHeader>
+      <FilterBar
+        params={params}
+        search="Code or description"
+        filters={[
+          {
+            type: 'select',
+            key: 'state',
+            label: 'Any state',
+            options: [
+              { value: 'live', label: 'Live' },
+              { value: 'scheduled', label: 'Scheduled' },
+              { value: 'expired', label: 'Expired' },
+              { value: 'exhausted', label: 'Used up' },
+              { value: 'disabled', label: 'Off' },
+            ],
+          },
+          {
+            type: 'select',
+            key: 'type',
+            label: 'Any benefit',
+            options: [
+              { value: 'percentage', label: 'Percentage' },
+              { value: 'fixed', label: 'Fixed amount' },
+              { value: 'free_shipping', label: 'Free delivery' },
+            ],
+          },
+        ]}
+      />
+      {canWrite ? (
+        <BulkBar count={selection.ids.length} onClear={selection.clear}>
+          <Button small onClick={() => bulk.mutate('activate')}>
+            Turn on
+          </Button>
+          <Button small onClick={() => bulk.mutate('deactivate')}>
+            Turn off
+          </Button>
+          <Button
+            small
+            variant="danger"
+            onClick={async () => {
+              if (await confirmDelete(plural(selection.ids.length, 'coupon'))) bulk.mutate('delete');
             }}
-            className="inline-flex items-center gap-2 rounded-[var(--radius-sm)] bg-[var(--color-primary)] px-4 py-2 text-sm font-semibold text-[var(--color-primary-foreground)]"
           >
-            <Plus className="h-4 w-4" />
-            <span>Create Coupon</span>
-          </button>
-        )}
-      </div>
-
-      <div className="overflow-x-auto rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]">
-        <table className="w-full text-left text-sm">
-          <thead className="border-b border-[var(--color-border)] bg-[var(--color-background)] text-xs uppercase text-[var(--color-text-muted)]">
-            <tr>
-              <th className="px-4 py-3">Code</th>
-              <th className="px-4 py-3">Discount</th>
-              <th className="px-4 py-3">Min Order</th>
-              <th className="px-4 py-3">Usage</th>
-              <th className="px-4 py-3">Status</th>
-              {canWrite && <th className="px-4 py-3 text-right">Actions</th>}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[var(--color-border)]">
-            {isLoading ? (
-              <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-[var(--color-text-muted)]">
-                  Loading coupons...
-                </td>
-              </tr>
-            ) : coupons.length === 0 ? (
-              <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-[var(--color-text-muted)]">
-                  No coupons created yet.
-                </td>
-              </tr>
-            ) : (
-              coupons.map((c) => (
-                <tr key={c._id} className="hover:bg-[var(--color-background)]/50">
-                  <td className="px-4 py-3 font-semibold">
-                    <div className="flex items-center gap-2">
-                      <Tag className="h-4 w-4 text-[var(--color-accent)]" />
-                      <span>{c.code}</span>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3">
-                    {c.type === 'percentage'
-                      ? `${c.value}% off`
-                      : c.type === 'fixed'
-                        ? `${currency}${c.value} off`
-                        : 'Free Shipping'}
-                  </td>
-                  <td className="px-4 py-3">
-                    {currency}
-                    {c.minOrderAmount}
-                  </td>
-                  <td className="px-4 py-3">
-                    {c.usedCount} / {c.usageLimit ?? '∞'}
-                  </td>
-                  <td className="px-4 py-3">
-                    <button
-                      type="button"
-                      disabled={!canWrite}
-                      onClick={() => toggleMutation.mutate(c)}
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                        c.isActive
-                          ? 'bg-[var(--color-success)]/15 text-[var(--color-success)]'
-                          : 'bg-[var(--color-background)] text-[var(--color-text-muted)]'
-                      }`}
-                    >
-                      {c.isActive ? 'Active' : 'Disabled'}
-                    </button>
-                  </td>
-                  {canWrite && (
-                    <td className="px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => deleteMutation.mutate(c._id)}
-                        className="rounded p-1.5 text-[var(--color-error)] hover:bg-[var(--color-background)]"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </td>
-                  )}
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      {modalOpen && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 p-4">
-          <form
-            onSubmit={handleSubmit}
-            className="w-full max-w-md space-y-4 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-6"
-          >
-            <h2 className="text-lg font-bold">New Coupon</h2>
-
-            {formError && (
-              <div className="rounded-[var(--radius-sm)] border border-[var(--color-error)]/30 bg-[var(--color-error)]/10 px-3 py-2 text-xs text-[var(--color-error)]">
-                {formError}
+            Delete
+          </Button>
+        </BulkBar>
+      ) : null}
+      <DataTable
+        rows={data}
+        rowId={(c) => c._id}
+        loading={isFetching}
+        error={error}
+        onRetry={() => void refetch()}
+        empty="No coupons match these filters."
+        selection={canWrite ? selection : undefined}
+        columns={[
+          {
+            key: 'code',
+            label: 'Code',
+            render: (c) => (
+              <>
+                <span className="font-semibold">{c.code}</span>
+                <div className="text-xs text-[var(--color-text-muted)]">{c.description}</div>
+              </>
+            ),
+          },
+          {
+            key: 'benefit',
+            label: 'Benefit',
+            render: (c) => (
+              <>
+                {benefit(c)}
+                {c.minOrderAmount > 0 ? (
+                  <div className="text-xs text-[var(--color-text-muted)]">
+                    Orders from {formatMoney(c.minOrderAmount)}
+                  </div>
+                ) : null}
+              </>
+            ),
+          },
+          {
+            key: 'dates',
+            label: 'Dates',
+            render: (c) => (
+              <div className="text-xs">
+                {c.startsAt ? <div>From {formatDateTime(c.startsAt)}</div> : null}
+                {c.endsAt ? <div>Until {formatDateTime(c.endsAt)}</div> : null}
+                {!c.startsAt && !c.endsAt ? 'Always' : null}
               </div>
-            )}
-
-            <div>
-              <label className="mb-1 block text-sm font-medium">Promo Code</label>
-              <input
-                type="text"
-                required
-                value={code}
-                onChange={(e) => setCode(e.target.value.toUpperCase())}
-                placeholder="WELCOME20"
-                className="w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-background)] px-3 py-2 text-sm uppercase"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="mb-1 block text-sm font-medium">Type</label>
-                <select
-                  value={type}
-                  onChange={(e) =>
-                    setType(e.target.value as 'percentage' | 'fixed' | 'free_shipping')
-                  }
-                  className="w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-background)] px-3 py-2 text-sm"
-                >
-                  <option value="percentage">Percentage (%)</option>
-                  <option value="fixed">Fixed Amount</option>
-                  <option value="free_shipping">Free Shipping</option>
-                </select>
-              </div>
-              <div>
-                <label className="mb-1 block text-sm font-medium">Value</label>
-                <input
-                  type="number"
-                  min={0}
-                  step="0.01"
-                  required
-                  value={value}
-                  onChange={(e) => setValue(Number(e.target.value))}
-                  className="w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-background)] px-3 py-2 text-sm"
+            ),
+          },
+          {
+            key: 'state',
+            label: 'State',
+            render: (c) => {
+              const { label, tone } = couponState(c);
+              return <Badge tone={tone}>{label}</Badge>;
+            },
+          },
+          {
+            key: 'used',
+            label: 'Used',
+            right: true,
+            render: (c) => (
+              <>
+                {hasPermission('orders:read') && c.usedCount > 0 ? (
+                  <Link
+                    to={`/orders?couponCode=${encodeURIComponent(c.code)}`}
+                    className="text-[var(--color-primary)] hover:underline"
+                  >
+                    {c.usedCount}
+                  </Link>
+                ) : (
+                  c.usedCount
+                )}
+                {c.usageLimit ? ` of ${c.usageLimit}` : ''}
+              </>
+            ),
+          },
+          {
+            key: 'discount',
+            label: 'Discount given',
+            right: true,
+            render: (c) => formatMoney(c.discountGiven),
+          },
+          { key: 'revenue', label: 'Sales', right: true, render: (c) => formatMoney(c.revenue) },
+          canWrite && {
+            key: 'actions',
+            label: '',
+            right: true,
+            render: (c) => (
+              <div className="flex items-center justify-end">
+                <Button small onClick={() => toggle.mutate(c)}>
+                  Turn {c.isActive ? 'off' : 'on'}
+                </Button>
+                <IconButton icon={Pencil} label={`Edit ${c.code}`} onClick={() => setEditing(c)} />
+                <IconButton
+                  icon={Trash2}
+                  label={`Delete ${c.code}`}
+                  danger
+                  onClick={async () => {
+                    if (await confirmDelete(c.code)) remove.mutate(c._id);
+                  }}
                 />
               </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="mb-1 block text-sm font-medium">Min Order</label>
-                <input
-                  type="number"
-                  min={0}
-                  value={minOrderAmount}
-                  onChange={(e) => setMinOrderAmount(Number(e.target.value))}
-                  className="w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-background)] px-3 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-sm font-medium">Usage Limit</label>
-                <input
-                  type="number"
-                  min={1}
-                  placeholder="Unlimited"
-                  value={usageLimit}
-                  onChange={(e) => setUsageLimit(e.target.value)}
-                  className="w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-background)] px-3 py-2 text-sm"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="mb-1 block text-sm font-medium">Description</label>
-              <input
-                type="text"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                className="w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-background)] px-3 py-2 text-sm"
-              />
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                className="rounded-[var(--radius-sm)] border border-[var(--color-border)] px-4 py-2 text-sm"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={createMutation.isPending}
-                className="rounded-[var(--radius-sm)] bg-[var(--color-primary)] px-4 py-2 text-sm font-semibold text-[var(--color-primary-foreground)]"
-              >
-                {createMutation.isPending ? 'Saving...' : 'Create'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+            ),
+          },
+        ]}
+      />
+      {editing ? (
+        <CouponModal
+          coupon={editing === 'new' ? undefined : editing}
+          onClose={() => setEditing(null)}
+        />
+      ) : null}
     </div>
+  );
+}
+
+function CouponModal({ coupon, onClose }: { coupon?: Coupon; onClose: () => void }) {
+  const text = (value?: number | null) => (value ? String(value) : '');
+  const [form, setForm] = useState({
+    code: coupon?.code ?? '',
+    description: coupon?.description ?? '',
+    type: coupon?.type ?? 'percentage',
+    value: text(coupon?.value),
+    minOrderAmount: text(coupon?.minOrderAmount),
+    maxDiscountAmount: text(coupon?.maxDiscountAmount),
+    usageLimit: text(coupon?.usageLimit),
+    perCustomerLimit: text(coupon?.perCustomerLimit),
+    startsAt: toLocalInput(coupon?.startsAt),
+    endsAt: toLocalInput(coupon?.endsAt),
+  });
+  const [isActive, setIsActive] = useState(coupon?.isActive ?? true);
+  const bind = (key: keyof typeof form) => ({
+    value: form[key],
+    onChange: (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value }),
+  });
+
+  const save = useAction({
+    run: () =>
+      apiSend(coupon ? 'PATCH' : 'POST', coupon ? `/coupons/${coupon._id}` : '/coupons', {
+        code: form.code.trim().toUpperCase(),
+        description: form.description.trim(),
+        type: form.type,
+        value: form.type === 'free_shipping' ? 0 : Number(form.value),
+        minOrderAmount: Number(form.minOrderAmount) || 0,
+        maxDiscountAmount:
+          form.type === 'percentage' ? (optionalNumber(form.maxDiscountAmount) ?? null) : null,
+        usageLimit: optionalNumber(form.usageLimit) ?? null,
+        perCustomerLimit: optionalNumber(form.perCustomerLimit) ?? null,
+        startsAt: fromLocalInput(form.startsAt),
+        endsAt: fromLocalInput(form.endsAt),
+        isActive,
+      }),
+    success: 'Coupon saved',
+    refresh: KEYS,
+    onDone: onClose,
+  });
+
+  return (
+    <Modal
+      title={coupon ? `Edit ${coupon.code}` : 'New coupon'}
+      wide
+      onClose={onClose}
+      onSubmit={() => save.mutate()}
+      submitting={save.isPending}
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Code">
+          <Input required minLength={2} maxLength={40} className="uppercase" {...bind('code')} />
+        </Field>
+        <Field label="Description (optional)">
+          <Input maxLength={300} {...bind('description')} />
+        </Field>
+        <Field label="Benefit">
+          <Select
+            {...bind('type')}
+            options={[
+              { value: 'percentage', label: 'Percentage off' },
+              { value: 'fixed', label: 'Fixed amount off' },
+              { value: 'free_shipping', label: 'Free delivery' },
+            ]}
+          />
+        </Field>
+        {form.type !== 'free_shipping' ? (
+          <Field label={form.type === 'percentage' ? 'Percentage' : 'Amount'}>
+            <Input
+              type="number"
+              required
+              min={0.01}
+              max={form.type === 'percentage' ? 100 : undefined}
+              step="0.01"
+              {...bind('value')}
+            />
+          </Field>
+        ) : null}
+        <Field label="Minimum order (optional)">
+          <Input type="number" min={0} step="0.01" {...bind('minOrderAmount')} />
+        </Field>
+        {form.type === 'percentage' ? (
+          <Field label="Largest discount (optional)">
+            <Input type="number" min={0.01} step="0.01" {...bind('maxDiscountAmount')} />
+          </Field>
+        ) : null}
+        <Field label="Total uses (optional)" hint="Empty means no limit.">
+          <Input type="number" min={1} step={1} {...bind('usageLimit')} />
+        </Field>
+        <Field label="Uses per customer (optional)" hint="Empty means no limit.">
+          <Input type="number" min={1} step={1} {...bind('perCustomerLimit')} />
+        </Field>
+        <Field label="Starts (optional)">
+          <Input type="datetime-local" {...bind('startsAt')} />
+        </Field>
+        <Field label="Ends (optional)">
+          <Input type="datetime-local" min={form.startsAt || undefined} {...bind('endsAt')} />
+        </Field>
+      </div>
+      <Checkbox label="Customers can use it" checked={isActive} onChange={setIsActive} />
+    </Modal>
   );
 }

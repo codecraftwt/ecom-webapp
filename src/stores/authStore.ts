@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { apiFetch, configureApiAuth } from '../lib/api';
+import { ApiClientError, apiFetch, configureApiAuth, refreshSession } from '../lib/api';
 import type { AuthUser } from '../types/platform';
 
 interface AuthState {
@@ -12,6 +12,11 @@ interface AuthState {
   hasPermission: (permission: string) => boolean;
 }
 
+// Shoppers have accounts on the same API, but nothing here is for them.
+const SHOPPER_PERMISSIONS = ['storefront:read', 'cart:write', 'orders:own'];
+const isStaff = (user: AuthUser) =>
+  user.role.permissions.some((p) => !SHOPPER_PERMISSIONS.includes(p));
+
 export const useAuthStore = create<AuthState>((set, get) => ({
   user: null,
   accessToken: null,
@@ -19,17 +24,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   initSession: async () => {
     try {
-      const res = await apiFetch<{
-        success: boolean;
-        data: { accessToken: string; user: AuthUser };
-      }>('/auth/refresh', {
-        method: 'POST',
-        body: JSON.stringify({}),
-        skipAuthRefresh: true,
-      });
+      const found = await refreshSession();
+      const session = found && isStaff(found.user) ? found : null;
       set({
-        accessToken: res.data.accessToken,
-        user: res.data.user,
+        accessToken: session?.accessToken ?? null,
+        user: session?.user ?? null,
         isInitialized: true,
       });
     } catch {
@@ -46,6 +45,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       body: JSON.stringify({ email, password }),
       skipAuthRefresh: true,
     });
+    if (!isStaff(res.data.user)) {
+      await get().logout().catch(() => undefined);
+      throw new ApiClientError(403, 'This is a customer account. Use the shopping app instead.');
+    }
     set({
       accessToken: res.data.accessToken,
       user: res.data.user,

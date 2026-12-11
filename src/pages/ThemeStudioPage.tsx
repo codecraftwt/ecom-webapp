@@ -1,6 +1,7 @@
 import { Check, Save, Upload } from 'lucide-react';
 import { type ChangeEvent, type FormEvent, useEffect, useState } from 'react';
-import { apiFetch, resolveMediaUrl } from '../lib/api';
+import { apiFetch, errorMessage, resolveMediaUrl, uploadImage } from '../lib/api';
+import { toast } from '../stores/feedbackStore';
 import { useThemeStore } from '../stores/themeStore';
 import type { StoreConfig, StoreTheme, ThemeColorTokens } from '../types/platform';
 
@@ -65,22 +66,18 @@ export function ThemeStudioPage() {
 
     setUploading(true);
     try {
-      const formData = new FormData();
-      formData.append('file', file);
-      const res = await apiFetch<{ success: boolean; data: { url: string } }>('/media/upload', {
-        method: 'POST',
-        body: formData,
-      });
-
+      const url = await uploadImage(file);
       const next: StoreTheme = {
         ...draftTheme,
         branding: {
           ...draftTheme.branding,
-          logoLightUrl: res.data.url,
-          logoDarkUrl: res.data.url,
+          logoLightUrl: url,
+          logoDarkUrl: url,
         },
       };
       setDraftTheme(next);
+    } catch (err) {
+      toast.error(errorMessage(err));
     } finally {
       setUploading(false);
     }
@@ -115,6 +112,8 @@ export function ThemeStudioPage() {
       setTheme(themeRes.data);
       setStore(storeRes.data);
       setSavedBanner(true);
+    } catch (err) {
+      toast.error(errorMessage(err));
     } finally {
       setSaving(false);
     }

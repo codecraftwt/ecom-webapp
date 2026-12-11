@@ -1,156 +1,182 @@
-import { Check, Save } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
-import { apiFetch } from '../lib/api';
+import { Button, Card, Checkbox, Field, Input, LoadState, PageHeader } from '../components/ui';
+import { useAction } from '../hooks/useData';
+import { apiSend } from '../lib/api';
 import { useThemeStore } from '../stores/themeStore';
 import type { StoreConfig } from '../types/platform';
 
+interface FlagInfo {
+  key: keyof StoreConfig['featureFlags'];
+  label: string;
+  hint: string;
+}
+
+const ONLINE_HINT = 'Orders start unpaid. Record the payment under Payments.';
+const PAYMENT_FLAGS: FlagInfo[] = [
+  { key: 'codEnabled', label: 'Cash on delivery', hint: 'Recorded as paid on delivery.' },
+  { key: 'stripeEnabled', label: 'Stripe', hint: ONLINE_HINT },
+  { key: 'razorpayEnabled', label: 'Razorpay', hint: ONLINE_HINT },
+];
+const FEATURE_FLAGS: FlagInfo[] = [
+  { key: 'reviews', label: 'Product reviews', hint: 'Customers can review what was delivered.' },
+  { key: 'coupons', label: 'Coupons', hint: 'Customers can enter a code at checkout.' },
+  {
+    key: 'inventoryAlerts',
+    label: 'Low-stock alerts',
+    hint: 'Staff are notified when stock runs low.',
+  },
+];
+const TIMEZONES = Intl.supportedValuesOf('timeZone');
+
 export function SettingsPage() {
-  const { store, setStore } = useThemeStore();
+  const store = useThemeStore((s) => s.store);
+  return store ? <SettingsForm store={store} /> : <LoadState />;
+}
 
-  const [currency, setCurrency] = useState(store?.currency || 'INR');
-  const [currencySymbol, setCurrencySymbol] = useState(store?.currencySymbol || '₹');
-  const [timezone, setTimezone] = useState(store?.timezone || 'Asia/Kolkata');
-  const [taxEnabled, setTaxEnabled] = useState(store?.taxConfig.enabled ?? false);
-  const [taxRate, setTaxRate] = useState(store?.taxConfig.ratePercent ?? 0);
-  const [flags, setFlags] = useState(
-    store?.featureFlags ?? {
-      reviews: true,
-      coupons: true,
-      inventoryAlerts: true,
-      codEnabled: true,
-      stripeEnabled: false,
-      razorpayEnabled: false,
-    },
-  );
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
+function SettingsForm({ store }: { store: StoreConfig }) {
+  const setStore = useThemeStore((s) => s.setStore);
+  const [form, setForm] = useState({
+    name: store.name,
+    tagline: store.tagline ?? '',
+    supportEmail: store.supportEmail ?? '',
+    supportPhone: store.supportPhone ?? '',
+    currency: store.currency,
+    currencySymbol: store.currencySymbol,
+    locale: store.locale,
+    timezone: store.timezone,
+    ratePercent: String(store.taxConfig.ratePercent),
+    flatFee: String(store.shippingConfig?.flatFee ?? 0),
+    freeAbove: String(store.shippingConfig?.freeAbove ?? 0),
+  });
+  const [taxEnabled, setTaxEnabled] = useState(store.taxConfig.enabled);
+  const [pricesIncludeTax, setPricesIncludeTax] = useState(store.taxConfig.pricesIncludeTax);
+  const [flags, setFlags] = useState(store.featureFlags);
+  const bind = (key: keyof typeof form) => ({
+    value: form[key],
+    onChange: (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value }),
+  });
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    setSaving(true);
-    setSaved(false);
-    try {
-      const res = await apiFetch<{ success: boolean; data: StoreConfig }>('/config/store', {
-        method: 'PATCH',
-        body: JSON.stringify({
-          currency,
-          currencySymbol,
-          timezone,
-          featureFlags: flags,
-          taxConfig: {
-            enabled: taxEnabled,
-            ratePercent: Number(taxRate) || 0,
-            pricesIncludeTax: store?.taxConfig.pricesIncludeTax ?? false,
-          },
-        }),
+  const save = useAction({
+    run: () => {
+      const { ratePercent, flatFee, freeAbove, ...profile } = form;
+      return apiSend<StoreConfig>('PATCH', '/config/store', {
+        ...profile,
+        currency: profile.currency.toUpperCase(),
+        featureFlags: flags,
+        taxConfig: { enabled: taxEnabled, ratePercent: Number(ratePercent), pricesIncludeTax },
+        shippingConfig: { flatFee: Number(flatFee), freeAbove: Number(freeAbove) },
       });
-      setStore(res.data);
-      setSaved(true);
-    } finally {
-      setSaving(false);
-    }
+    },
+    success: 'Settings saved',
+    refresh: ['dashboard', 'reports'],
+    onDone: setStore,
+  });
+
+  const flagList = (items: FlagInfo[]) => (
+    <div className="space-y-3">
+      {items.map((f) => (
+        <Checkbox
+          key={f.key}
+          label={f.label}
+          hint={f.hint}
+          checked={flags[f.key]}
+          onChange={(on) => setFlags({ ...flags, [f.key]: on })}
+        />
+      ))}
+    </div>
+  );
+
+  function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    save.mutate();
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold">Store Settings</h1>
-          <p className="text-sm text-[var(--color-text-muted)]">
-            Configure currency, taxes, payment adapters, and enabled modules.
-          </p>
-        </div>
+    <form onSubmit={handleSubmit} className="space-y-5">
+      <PageHeader title="Settings" description="These apply to the app and the admin panel.">
+        <Button type="submit" variant="primary" loading={save.isPending}>
+          Save settings
+        </Button>
+      </PageHeader>
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <Card title="Store">
+          <div className="space-y-3">
+            <Field label="Name">
+              <Input required minLength={2} maxLength={100} {...bind('name')} />
+            </Field>
+            <Field label="Tagline">
+              <Input maxLength={160} {...bind('tagline')} />
+            </Field>
+            <Field label="Support email">
+              <Input type="email" {...bind('supportEmail')} />
+            </Field>
+            <Field label="Support phone">
+              <Input type="tel" maxLength={30} {...bind('supportPhone')} />
+            </Field>
+          </div>
+        </Card>
 
-        <button
-          type="submit"
-          disabled={saving}
-          className="inline-flex items-center gap-2 rounded-[var(--radius-sm)] bg-[var(--color-primary)] px-4 py-2 text-sm font-semibold text-[var(--color-primary-foreground)]"
-        >
-          {saved ? <Check className="h-4 w-4" /> : <Save className="h-4 w-4" />}
-          <span>{saving ? 'Saving...' : saved ? 'Saved!' : 'Save Settings'}</span>
-        </button>
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        <div className="space-y-4 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
-          <h2 className="text-base font-semibold">Localization & Tax</h2>
-
+        <Card title="Currency and region">
           <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="mb-1 block text-sm font-medium">Currency (ISO)</label>
-              <input
-                type="text"
-                maxLength={3}
-                value={currency}
-                onChange={(e) => setCurrency(e.target.value.toUpperCase())}
-                className="w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-background)] px-3 py-2 text-sm"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-sm font-medium">Symbol</label>
-              <input
-                type="text"
-                maxLength={5}
-                value={currencySymbol}
-                onChange={(e) => setCurrencySymbol(e.target.value)}
-                className="w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-background)] px-3 py-2 text-sm"
-              />
-            </div>
+            <Field label="Currency code">
+              <Input required minLength={3} maxLength={3} className="uppercase" {...bind('currency')} />
+            </Field>
+            <Field label="Symbol">
+              <Input required maxLength={5} {...bind('currencySymbol')} />
+            </Field>
+            <Field label="Number format" hint="For example en-IN or en-US.">
+              <Input required pattern="[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})*" {...bind('locale')} />
+            </Field>
+            <Field label="Timezone" hint="Days in reports follow it.">
+              <Input required list="timezones" {...bind('timezone')} />
+              <datalist id="timezones">
+                {TIMEZONES.map((t) => (
+                  <option key={t} value={t} />
+                ))}
+              </datalist>
+            </Field>
           </div>
+        </Card>
 
-          <div>
-            <label className="mb-1 block text-sm font-medium">Timezone</label>
-            <input
-              type="text"
-              value={timezone}
-              onChange={(e) => setTimezone(e.target.value)}
-              className="w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-background)] px-3 py-2 text-sm"
-            />
+        <Card title="Delivery">
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Delivery fee" hint="0 means delivery is free.">
+              <Input type="number" required min={0} step="0.01" {...bind('flatFee')} />
+            </Field>
+            <Field label="Free from" hint="Order value after discounts. 0 turns this off.">
+              <Input type="number" required min={0} step="0.01" {...bind('freeAbove')} />
+            </Field>
           </div>
+        </Card>
 
-          <div className="flex items-center justify-between border-t border-[var(--color-border)] pt-4">
-            <label className="flex items-center gap-2 text-sm font-medium">
-              <input
-                type="checkbox"
-                checked={taxEnabled}
-                onChange={(e) => setTaxEnabled(e.target.checked)}
-              />
-              <span>Enable Tax Calculation</span>
-            </label>
-            <input
-              type="number"
-              min={0}
-              max={100}
-              step="0.1"
-              value={taxRate}
-              onChange={(e) => setTaxRate(Number(e.target.value))}
-              className="w-24 rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-background)] px-2.5 py-1.5 text-sm"
-            />
+        <Card title="Tax">
+          <div className="space-y-3">
+            <Checkbox label="Charge tax" checked={taxEnabled} onChange={setTaxEnabled} />
+            {taxEnabled ? (
+              <>
+                <Field label="Rate in percent">
+                  <Input
+                    type="number"
+                    required
+                    min={0}
+                    max={100}
+                    step="0.01"
+                    {...bind('ratePercent')}
+                  />
+                </Field>
+                <Checkbox
+                  label="Product prices already include tax"
+                  hint="Otherwise tax is added at checkout."
+                  checked={pricesIncludeTax}
+                  onChange={setPricesIncludeTax}
+                />
+              </>
+            ) : null}
           </div>
-        </div>
+        </Card>
 
-        <div className="space-y-3 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
-          <h2 className="text-base font-semibold">Feature Flags & Payment Gateways</h2>
-
-          {Object.entries(flags).map(([key, enabled]) => (
-            <label
-              key={key}
-              className="flex cursor-pointer items-center justify-between rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-background)] px-3 py-2.5 text-sm"
-            >
-              <span className="font-medium">{key}</span>
-              <input
-                type="checkbox"
-                checked={enabled}
-                onChange={(e) =>
-                  setFlags((prev) => ({
-                    ...prev,
-                    [key]: e.target.checked,
-                  }))
-                }
-              />
-            </label>
-          ))}
-        </div>
+        <Card title="Payment methods in the app">{flagList(PAYMENT_FLAGS)}</Card>
+        <Card title="Features">{flagList(FEATURE_FLAGS)}</Card>
       </div>
     </form>
   );
