@@ -40,6 +40,5 @@ export const PAYMENT_STATUS_OPTIONS = [
 
 export const PAYMENT_METHOD_OPTIONS = [
   { value: 'cod', label: 'Cash on delivery' },
-  { value: 'stripe', label: 'Stripe' },
   { value: 'razorpay', label: 'Razorpay' },
 ];

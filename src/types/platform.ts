@@ -50,8 +50,10 @@ export interface StoreConfig {
     coupons: boolean;
     inventoryAlerts: boolean;
     codEnabled: boolean;
-    stripeEnabled: boolean;
     razorpayEnabled: boolean;
+  };
+  paymentConfig?: {
+    razorpayKeyId?: string;
   };
   taxConfig: {
     enabled: boolean;
@@ -209,9 +211,12 @@ export interface Order {
   channel?: 'app' | 'admin';
   shippingAddress: Address;
   payment: {
-    method: 'cod' | 'stripe' | 'razorpay';
+    method: 'cod' | 'razorpay';
     status: PaymentStatus;
     transactionId?: string;
+    razorpayOrderId?: string;
+    razorpayPaymentId?: string;
+    failureReason?: string;
     paidAt?: string;
     refundedAmount: number;
   };

@@ -59,7 +59,6 @@ export function humanize(value: string): string {
 
 export const PAYMENT_METHOD_LABEL: Record<string, string> = {
   cod: 'Cash on delivery',
-  stripe: 'Stripe',
   razorpay: 'Razorpay',
 };
 

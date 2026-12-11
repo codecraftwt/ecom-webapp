@@ -11,10 +11,9 @@ interface FlagInfo {
   hint: string;
 }
 
-const ONLINE_HINT = 'Orders start unpaid. Record the payment under Payments.';
+const ONLINE_HINT = 'Verified automatically via Razorpay checkout & webhooks.';
 const PAYMENT_FLAGS: FlagInfo[] = [
   { key: 'codEnabled', label: 'Cash on delivery', hint: 'Recorded as paid on delivery.' },
-  { key: 'stripeEnabled', label: 'Stripe', hint: ONLINE_HINT },
   { key: 'razorpayEnabled', label: 'Razorpay', hint: ONLINE_HINT },
 ];
 const FEATURE_FLAGS: FlagInfo[] = [
@@ -51,6 +50,7 @@ function SettingsForm({ store }: { store: StoreConfig }) {
   const [taxEnabled, setTaxEnabled] = useState(store.taxConfig.enabled);
   const [pricesIncludeTax, setPricesIncludeTax] = useState(store.taxConfig.pricesIncludeTax);
   const [flags, setFlags] = useState(store.featureFlags);
+  const [razorpayKeyId, setRazorpayKeyId] = useState(store.paymentConfig?.razorpayKeyId ?? '');
   const bind = (key: keyof typeof form) => ({
     value: form[key],
     onChange: (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value }),
@@ -63,6 +63,7 @@ function SettingsForm({ store }: { store: StoreConfig }) {
         ...profile,
         currency: profile.currency.toUpperCase(),
         featureFlags: flags,
+        paymentConfig: { razorpayKeyId: razorpayKeyId.trim() },
         taxConfig: { enabled: taxEnabled, ratePercent: Number(ratePercent), pricesIncludeTax },
         shippingConfig: { flatFee: Number(flatFee), freeAbove: Number(freeAbove) },
       });
@@ -175,7 +176,21 @@ function SettingsForm({ store }: { store: StoreConfig }) {
           </div>
         </Card>
 
-        <Card title="Payment methods in the app">{flagList(PAYMENT_FLAGS)}</Card>
+        <Card title="Payment methods in the app">
+          <div className="space-y-4">
+            {flagList(PAYMENT_FLAGS)}
+            <Field
+              label="Razorpay Key ID"
+              hint="Public key (e.g. rzp_test_...). Key Secret & Webhook Secret stay in emapi .env."
+            >
+              <Input
+                value={razorpayKeyId}
+                onChange={(e) => setRazorpayKeyId(e.target.value)}
+                placeholder="rzp_test_..."
+              />
+            </Field>
+          </div>
+        </Card>
         <Card title="Features">{flagList(FEATURE_FLAGS)}</Card>
       </div>
     </form>
