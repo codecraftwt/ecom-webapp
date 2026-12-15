@@ -163,6 +163,8 @@ export interface Customer {
   name: string;
   email: string;
   phone?: string;
+  dateOfBirth?: string;
+  gender?: 'female' | 'male' | 'other' | 'unspecified';
   addresses: CustomerAddress[];
   tags: string[];
   notes?: string;

@@ -270,6 +270,20 @@ export function CustomerDetailPage() {
             <div className="space-y-1 text-sm">
               <div className="break-all">{customer.email}</div>
               <div>{customer.phone || 'No phone number'}</div>
+              {customer.dateOfBirth ? (
+                <div className="text-[var(--color-text-muted)]">
+                  Born{' '}
+                  {new Date(customer.dateOfBirth).toLocaleDateString(undefined, {
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric',
+                    timeZone: 'UTC',
+                  })}
+                </div>
+              ) : null}
+              {customer.gender && customer.gender !== 'unspecified' ? (
+                <div className="capitalize text-[var(--color-text-muted)]">{customer.gender}</div>
+              ) : null}
               <div className="flex flex-wrap gap-1 pt-1">
                 {customer.tags.map((t) => (
                   <Badge key={t}>{t}</Badge>
