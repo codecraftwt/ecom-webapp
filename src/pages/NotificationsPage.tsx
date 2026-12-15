@@ -50,6 +50,7 @@ export function NotificationsPage() {
               { value: 'order.refunded', label: 'Refunds' },
               { value: 'stock.low', label: 'Low stock' },
               { value: 'review.created', label: 'New reviews' },
+              { value: 'support.created,support.message', label: 'Support requests' },
               { value: 'system', label: 'System' },
             ],
           },

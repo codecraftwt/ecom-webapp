@@ -30,6 +30,8 @@ const MediaPage = page(() => import('./pages/MediaPage'), 'MediaPage');
 const CustomersPage = page(() => import('./pages/CustomersPage'), 'CustomersPage');
 const CustomerDetailPage = page(() => import('./pages/CustomerDetailPage'), 'CustomerDetailPage');
 const ReviewsPage = page(() => import('./pages/ReviewsPage'), 'ReviewsPage');
+const SupportPage = page(() => import('./pages/SupportPage'), 'SupportPage');
+const SupportTicketPage = page(() => import('./pages/SupportTicketPage'), 'SupportTicketPage');
 const CouponsPage = page(() => import('./pages/CouponsPage'), 'CouponsPage');
 const BannersPage = page(() => import('./pages/BannersPage'), 'BannersPage');
 const MessagesPage = page(() => import('./pages/MessagesPage'), 'MessagesPage');
@@ -76,6 +78,7 @@ export function App() {
     return connectAdminSocket(accessToken, {
       onOrderEvent: () => refresh('orders', 'payments', 'inventory', 'dashboard'),
       onNotification: () => refresh('notifications', 'reviews', 'dashboard'),
+      onSupportEvent: () => refresh('support', 'dashboard'),
       onThemeUpdated: () => {
         void loadBootstrap();
       },
@@ -126,6 +129,10 @@ export function App() {
               </Route>
               <Route element={<ProtectedRoute permissions={['reviews:read']} />}>
                 <Route path="/reviews" element={<ReviewsPage />} />
+              </Route>
+              <Route element={<ProtectedRoute permissions={['support:read']} />}>
+                <Route path="/support" element={<SupportPage />} />
+                <Route path="/support/:id" element={<SupportTicketPage />} />
               </Route>
               <Route element={<ProtectedRoute permissions={['coupons:read']} />}>
                 <Route path="/coupons" element={<CouponsPage />} />

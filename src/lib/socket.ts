@@ -9,6 +9,7 @@ export function connectAdminSocket(
   handlers: {
     onOrderEvent: () => void;
     onNotification: () => void;
+    onSupportEvent: () => void;
     onThemeUpdated: () => void;
   },
 ): () => void {
@@ -24,6 +25,7 @@ export function connectAdminSocket(
   socket.on('order:created', handlers.onOrderEvent);
   socket.on('order:updated', handlers.onOrderEvent);
   socket.on('notification:created', handlers.onNotification);
+  socket.on('support:updated', handlers.onSupportEvent);
   socket.on('theme:updated', handlers.onThemeUpdated);
 
   return () => {

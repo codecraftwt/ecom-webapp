@@ -1,7 +1,14 @@
 import { Package } from 'lucide-react';
 import { resolveMediaUrl } from '../lib/api';
 import { humanize } from '../lib/format';
-import type { OrderStatus, PaymentStatus, ProductStatus, ReviewStatus } from '../types/platform';
+import type {
+  OrderStatus,
+  PaymentStatus,
+  ProductStatus,
+  ReviewStatus,
+  TicketPriority,
+  TicketStatus,
+} from '../types/platform';
 import { Badge, type Tone } from './ui';
 
 const ORDER_TONES: Record<OrderStatus, Tone> = {
@@ -30,6 +37,35 @@ const REVIEW_TONES: Record<ReviewStatus, Tone> = {
   approved: 'success',
   rejected: 'error',
 };
+
+export const TICKET_STATUS_LABEL: Record<TicketStatus, string> = {
+  open: 'Needs reply',
+  in_progress: 'In progress',
+  awaiting_customer: 'Waiting on customer',
+  resolved: 'Resolved',
+  closed: 'Closed',
+};
+const TICKET_TONES: Record<TicketStatus, Tone> = {
+  open: 'warning',
+  in_progress: 'primary',
+  awaiting_customer: 'accent',
+  resolved: 'success',
+  closed: 'neutral',
+};
+const PRIORITY_TONES: Record<TicketPriority, Tone> = {
+  low: 'neutral',
+  normal: 'primary',
+  high: 'warning',
+  urgent: 'error',
+};
+
+export function TicketBadge({ status }: { status: TicketStatus }) {
+  return <Badge tone={TICKET_TONES[status]}>{TICKET_STATUS_LABEL[status]}</Badge>;
+}
+
+export function PriorityBadge({ priority }: { priority: TicketPriority }) {
+  return <Badge tone={PRIORITY_TONES[priority]}>{humanize(priority)}</Badge>;
+}
 
 export function OrderBadge({ status }: { status: OrderStatus }) {
   return <Badge tone={ORDER_TONES[status]}>{humanize(status)}</Badge>;

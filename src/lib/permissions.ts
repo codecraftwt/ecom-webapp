@@ -27,6 +27,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
   group('Categories', 'categories', 'Change'),
   group('Customers and carts', 'customers', 'Change'),
   group('Reviews', 'reviews', 'Approve and answer'),
+  group('Support requests', 'support', 'Reply and resolve'),
   group('Coupons', 'coupons', 'Change'),
   group('App banners', 'banners', 'Change'),
   { title: 'Customer messages', items: [{ value: 'notifications:send', label: 'Send' }] },

@@ -5,6 +5,7 @@ import {
   ChevronRight,
   CircleAlert,
   CreditCard,
+  Headset,
   type LucideIcon,
   Package,
   PackageX,
@@ -94,6 +95,14 @@ const ATTENTION: Array<{
     permission: 'reviews:read',
     icon: Star,
     tone: 'accent',
+  },
+  {
+    key: 'openTickets',
+    label: 'Support requests to answer',
+    to: '/support?status=open,in_progress',
+    permission: 'support:read',
+    icon: Headset,
+    tone: 'warning',
   },
   {
     key: 'expiringCoupons',

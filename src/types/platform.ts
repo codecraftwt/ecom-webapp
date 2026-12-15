@@ -302,6 +302,7 @@ export interface Dashboard {
     toShip: number;
     paymentsDue: number;
     pendingReviews: number;
+    openTickets: number;
     lowStock: number;
     outOfStock: number;
     expiringCoupons: number;
@@ -385,7 +386,7 @@ export interface NotificationItem {
   type: string;
   title: string;
   body: string;
-  data?: { orderId?: string; productId?: string };
+  data?: { orderId?: string; productId?: string; ticketId?: string };
   isRead: boolean;
   createdAt: string;
 }
@@ -442,4 +443,66 @@ export interface AuditLog {
   ip?: string;
   actor?: { _id: string; name: string; email: string } | null;
   createdAt: string;
+}
+
+export type TicketStatus = 'open' | 'in_progress' | 'awaiting_customer' | 'resolved' | 'closed';
+export type TicketPriority = 'low' | 'normal' | 'high' | 'urgent';
+export type TicketCategory =
+  | 'order'
+  | 'delivery'
+  | 'payment'
+  | 'return'
+  | 'product'
+  | 'account'
+  | 'other';
+
+export interface TicketMessage {
+  _id: string;
+  author: 'customer' | 'staff';
+  authorName: string;
+  authorUser?: string;
+  body: string;
+  internal: boolean;
+  createdAt: string;
+}
+
+export interface SupportTicket {
+  _id: string;
+  ticketNumber: string;
+  customer: {
+    _id: string;
+    name: string;
+    email: string;
+    phone?: string;
+    stats?: { ordersCount: number; totalSpent: number };
+    createdAt?: string;
+  } | null;
+  subject: string;
+  category: TicketCategory;
+  order?: {
+    _id: string;
+    orderNumber: string;
+    status: OrderStatus;
+    payment?: { status: PaymentStatus };
+    pricing?: { grandTotal: number };
+    createdAt: string;
+  } | null;
+  orderNumber?: string;
+  status: TicketStatus;
+  priority: TicketPriority;
+  assignedTo?: { _id: string; name: string; email?: string } | null;
+  /** In lists only the latest message is sent. */
+  messages: TicketMessage[];
+  lastMessageAt: string;
+  staffUnread: boolean;
+  customerUnread: boolean;
+  resolvedAt?: string;
+  closedAt?: string;
+  createdAt: string;
+}
+
+export interface Assignee {
+  _id: string;
+  name: string;
+  email: string;
 }
