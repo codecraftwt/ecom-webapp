@@ -11,6 +11,10 @@ export function connectAdminSocket(
     onNotification: () => void;
     onSupportEvent: () => void;
     onThemeUpdated: () => void;
+    /** An admin changed this person's role or what it allows. */
+    onAccessChanged: () => void;
+    /** An admin signed this person out everywhere, or deleted the account. */
+    onSessionEnded: () => void;
   },
 ): () => void {
   if (socket) {
@@ -27,6 +31,8 @@ export function connectAdminSocket(
   socket.on('notification:created', handlers.onNotification);
   socket.on('support:updated', handlers.onSupportEvent);
   socket.on('theme:updated', handlers.onThemeUpdated);
+  socket.on('access:changed', handlers.onAccessChanged);
+  socket.on('session:ended', handlers.onSessionEnded);
 
   return () => {
     socket?.disconnect();

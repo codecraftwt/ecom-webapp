@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { type ComponentType, lazy, useEffect } from 'react';
+import { type ComponentType, lazy, useEffect, useRef } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { FeedbackHost } from './components/ui/feedback';
@@ -7,6 +7,7 @@ import { AdminLayout } from './layouts/AdminLayout';
 import { connectAdminSocket } from './lib/socket';
 import { LoginPage } from './pages/LoginPage';
 import { useAuthStore } from './stores/authStore';
+import { toast } from './stores/feedbackStore';
 import { useThemeStore } from './stores/themeStore';
 
 /** Pages are named exports and load when first opened. */
@@ -62,6 +63,9 @@ export function App() {
   const initSession = useAuthStore((s) => s.initSession);
   const accessToken = useAuthStore((s) => s.accessToken);
   const userId = useAuthStore((s) => s.user?.id);
+  const reloadUser = useAuthStore((s) => s.reloadUser);
+  const endSession = useAuthStore((s) => s.endSession);
+  const access = useAuthStore((s) => s.user?.role.permissions.join());
 
   useEffect(() => {
     void loadBootstrap();
@@ -73,6 +77,29 @@ export function App() {
     if (!userId) queryClient.clear();
   }, [userId]);
 
+  // Loaded lists may hold things this person can no longer see, or miss what they now can.
+  const lastAccess = useRef(access);
+  useEffect(() => {
+    if (lastAccess.current !== undefined && access !== undefined && lastAccess.current !== access) {
+      void queryClient.invalidateQueries();
+    }
+    lastAccess.current = access;
+  }, [access]);
+
+  // A tab left open for a while checks its access again when it comes back into view, in case
+  // a change was made while the live connection was down.
+  useEffect(() => {
+    if (!userId) return;
+    let checkedAt = Date.now();
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - checkedAt < 60_000) return;
+      checkedAt = Date.now();
+      void reloadUser();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [userId, reloadUser]);
+
   useEffect(() => {
     if (!accessToken) return;
     return connectAdminSocket(accessToken, {
@@ -82,8 +109,17 @@ export function App() {
       onThemeUpdated: () => {
         void loadBootstrap();
       },
+      onAccessChanged: () => {
+        void reloadUser().then(() => {
+          if (useAuthStore.getState().user) toast.success('An admin updated your access');
+        });
+      },
+      onSessionEnded: () => {
+        endSession();
+        toast.error('You were signed out by an admin');
+      },
     });
-  }, [accessToken, loadBootstrap]);
+  }, [accessToken, loadBootstrap, reloadUser, endSession]);
 
   return (
     <QueryClientProvider client={queryClient}>

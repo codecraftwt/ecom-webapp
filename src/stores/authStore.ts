@@ -9,6 +9,10 @@ interface AuthState {
   initSession: () => Promise<void>;
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  /** Fetches the account again, so a role an admin just changed applies without signing in. */
+  reloadUser: () => Promise<void>;
+  /** Forgets the session here without asking the API, for when it has already been ended. */
+  endSession: () => void;
   hasPermission: (permission: string) => boolean;
 }
 
@@ -67,6 +71,20 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       set({ accessToken: null, user: null });
     }
   },
+
+  reloadUser: async () => {
+    if (!get().accessToken) return;
+    try {
+      const res = await apiFetch<{ success: boolean; data: { user: AuthUser } }>('/auth/me');
+      const user = res.data.user;
+      set({ user: isStaff(user) ? user : null, ...(isStaff(user) ? {} : { accessToken: null }) });
+    } catch (err) {
+      // A failed refresh has already signed the person out; anything else is a blip to ignore.
+      if (err instanceof ApiClientError && err.status === 401) get().endSession();
+    }
+  },
+
+  endSession: () => set({ accessToken: null, user: null }),
 
   hasPermission: (permission) => {
     const perms = get().user?.role.permissions ?? [];
