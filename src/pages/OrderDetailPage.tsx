@@ -36,7 +36,8 @@ export function OrderDetailPage() {
   }
 
   const canWrite = hasPermission('orders:write');
-  const { pricing, payment, shippingAddress: address, fulfillment } = order;
+  const { pricing, payment, shippingAddress: address } = order;
+  const fulfillment = order.fulfillment ?? {};
   const refundable = Number((pricing.grandTotal - payment.refundedAmount).toFixed(2));
   const canRefund =
     hasPermission('orders:refund') &&
@@ -128,7 +129,7 @@ export function OrderDetailPage() {
 
           <Card title="History">
             <ol>
-              {[...order.timeline].reverse().map((entry, i, all) => (
+              {[...(order.timeline ?? [])].reverse().map((entry, i, all) => (
                 <li key={i} className="relative flex gap-3 pb-5 text-sm last:pb-0">
                   {i < all.length - 1 ? (
                     <span
@@ -341,8 +342,8 @@ function TrackingFields({
 }
 
 function TrackingDialog({ order, onClose }: { order: Order; onClose: () => void }) {
-  const [carrier, setCarrier] = useState(order.fulfillment.carrier ?? '');
-  const [trackingNumber, setTrackingNumber] = useState(order.fulfillment.trackingNumber ?? '');
+  const [carrier, setCarrier] = useState(order.fulfillment?.carrier ?? '');
+  const [trackingNumber, setTrackingNumber] = useState(order.fulfillment?.trackingNumber ?? '');
   const save = useOrderUpdate(order, 'Shipment updated', onClose);
   return (
     <Modal
@@ -371,8 +372,8 @@ function StatusDialog({
   onClose: () => void;
 }) {
   const [note, setNote] = useState('');
-  const [carrier, setCarrier] = useState(order.fulfillment.carrier ?? '');
-  const [trackingNumber, setTrackingNumber] = useState(order.fulfillment.trackingNumber ?? '');
+  const [carrier, setCarrier] = useState(order.fulfillment?.carrier ?? '');
+  const [trackingNumber, setTrackingNumber] = useState(order.fulfillment?.trackingNumber ?? '');
   const save = useAction({
     run: () =>
       apiSend('PATCH', `/orders/${order._id}/status`, {

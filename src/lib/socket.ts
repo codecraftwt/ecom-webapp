@@ -17,6 +17,10 @@ export function connectAdminSocket(
     onSessionEnded: () => void;
   },
 ): () => void {
+  if (API_ORIGIN.includes('.vercel.app')) {
+    return () => {};
+  }
+
   if (socket) {
     socket.disconnect();
   }
