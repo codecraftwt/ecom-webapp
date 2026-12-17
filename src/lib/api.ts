@@ -1,6 +1,6 @@
 import type { AuthUser } from '../types/platform';
 
-const API_ORIGIN = import.meta.env.VITE_API_ORIGIN || 'http://localhost:5000';
+const API_ORIGIN = import.meta.env.VITE_API_ORIGIN || 'https://ecom-api-ashen.vercel.app';
 export const API_BASE_URL = `${API_ORIGIN}/api/v1`;
 
 export function resolveMediaUrl(url?: string): string {

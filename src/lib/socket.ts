@@ -1,6 +1,6 @@
 import { io, type Socket } from 'socket.io-client';
 
-const API_ORIGIN = import.meta.env.VITE_API_ORIGIN || 'http://localhost:5000';
+const API_ORIGIN = import.meta.env.VITE_API_ORIGIN || 'https://ecom-api-ashen.vercel.app';
 
 let socket: Socket | null = null;
 
