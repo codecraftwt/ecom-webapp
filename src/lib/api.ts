@@ -36,22 +36,53 @@ export function configureApiAuth(handlers: {
 
 export interface Session {
   accessToken: string;
+  refreshToken?: string;
   user: AuthUser;
+}
+
+const REFRESH_STORAGE_KEY = 'em_refresh_token';
+
+export function getStoredRefreshToken(): string | null {
+  try {
+    return localStorage.getItem(REFRESH_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredRefreshToken(token: string | null): void {
+  try {
+    if (token) {
+      localStorage.setItem(REFRESH_STORAGE_KEY, token);
+    } else {
+      localStorage.removeItem(REFRESH_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage quota/privacy mode errors
+  }
 }
 
 async function requestSession(): Promise<Session | null> {
   // A dropped connection rejects here. Only an answer from the server may end the session.
+  const storedRefreshToken = getStoredRefreshToken();
   const res = await fetch(`${API_BASE_URL}/auth/refresh`, {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({}),
+    body: JSON.stringify(storedRefreshToken ? { refreshToken: storedRefreshToken } : {}),
   });
   if (res.status >= 500 || res.status === 429) {
     throw new ApiClientError(res.status, 'The server is having trouble. Try again in a moment.');
   }
   const json = res.ok ? await res.json() : null;
-  return json?.data?.accessToken ? (json.data as Session) : null;
+  if (!json?.data?.accessToken) {
+    if (res.status === 401) setStoredRefreshToken(null);
+    return null;
+  }
+  if (json.data.refreshToken) {
+    setStoredRefreshToken(json.data.refreshToken);
+  }
+  return json.data as Session;
 }
 
 let refreshInFlight: Promise<Session | null> | null = null;

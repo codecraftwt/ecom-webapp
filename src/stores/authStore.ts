@@ -1,5 +1,12 @@
 import { create } from 'zustand';
-import { ApiClientError, apiFetch, configureApiAuth, refreshSession } from '../lib/api';
+import {
+  ApiClientError,
+  apiFetch,
+  configureApiAuth,
+  getStoredRefreshToken,
+  refreshSession,
+  setStoredRefreshToken,
+} from '../lib/api';
 import type { AuthUser } from '../types/platform';
 
 interface AuthState {
@@ -43,7 +50,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   login: async (email, password) => {
     const res = await apiFetch<{
       success: boolean;
-      data: { accessToken: string; user: AuthUser };
+      data: { accessToken: string; refreshToken?: string; user: AuthUser };
     }>('/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, password }),
@@ -53,6 +60,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       await get().logout().catch(() => undefined);
       throw new ApiClientError(403, 'This is a customer account. Use the shopping app instead.');
     }
+    setStoredRefreshToken(res.data.refreshToken ?? null);
     set({
       accessToken: res.data.accessToken,
       user: res.data.user,
@@ -61,13 +69,15 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   logout: async () => {
+    const refreshToken = getStoredRefreshToken();
     try {
       await apiFetch('/auth/logout', {
         method: 'POST',
-        body: JSON.stringify({}),
+        body: JSON.stringify(refreshToken ? { refreshToken } : {}),
         skipAuthRefresh: true,
       });
     } finally {
+      setStoredRefreshToken(null);
       set({ accessToken: null, user: null });
     }
   },
@@ -84,7 +94,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 
-  endSession: () => set({ accessToken: null, user: null }),
+  endSession: () => {
+    setStoredRefreshToken(null);
+    set({ accessToken: null, user: null });
+  },
 
   hasPermission: (permission) => {
     const perms = get().user?.role.permissions ?? [];
@@ -95,5 +108,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 configureApiAuth({
   getAccessToken: () => useAuthStore.getState().accessToken,
   onTokensRefreshed: (accessToken) => useAuthStore.setState({ accessToken }),
-  onAuthFailure: () => useAuthStore.setState({ accessToken: null, user: null }),
+  onAuthFailure: () => {
+    setStoredRefreshToken(null);
+    useAuthStore.setState({ accessToken: null, user: null });
+  },
 });
